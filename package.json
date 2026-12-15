@@ -9,5 +9,8 @@
   },
   "scripts": {
     "typecheck": "pnpm -r --if-present typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
   }
 }
