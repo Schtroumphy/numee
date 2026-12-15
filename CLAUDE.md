@@ -1,8 +1,56 @@
-# Project Instructions for AI Agents
+# Numee
 
-This file provides instructions and context for AI coding agents working on this project.
+« Personal OS » desktop pour planifier son année, ses mois, ses semaines et ses journées (cycle **Bilan → Plan**).
+**Source de vérité : [`docs/PRD.md`](docs/PRD.md)** — lis-le avant toute tâche. Maquettes : https://claude.ai/artifact/6r2vSX5ixFnm4uNhfamG8U (la maquette prime sur le texte pour la mise en page).
+Propriétaire produit : Prysca. Interface et commits **en français**.
 
-<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:1105d646 -->
+## Stack (PRD §8, toute déviation → ADR dans `docs/adr/`)
+
+pnpm workspaces · React + TS + Vite, React Router, TanStack Query, Tailwind (tokens de thème) · Fastify + TS · Zod partagé · PostgreSQL 16 (Docker) · Drizzle + drizzle-kit · Better Auth · Vitest / Testing Library / Playwright · ESLint, Prettier, Husky, lint-staged, commitlint.
+Arborescence : `apps/web`, `apps/api`, `packages/{domain,shared,db}`, `e2e/`, `docker/`, `docs/`.
+
+## Commandes (disponibles une fois le Socle livré)
+
+`pnpm dev` · `pnpm db:migrate` · `pnpm db:seed` · `pnpm test` · `pnpm test:int` · `pnpm test:e2e` · `pnpm deploy:local` · `pnpm db:backup` / `db:restore` · `pnpm docs:serve`
+
+## Process de développement (PRD §10.5)
+
+Une tâche beads = une branche `feature/<id>-<slug>`. Commandes slash, dans l'ordre :
+
+| Commande | Étape |
+|---|---|
+| `/task [id]` | Orchestre tout le cycle |
+| `/task-start` | 1 · claim, branche, worktree |
+| `/task-refine` | 2-3 · PO ∥ Archi, 🖍️ spec annotée |
+| `/task-plan` | 4 · plan technique, 🖍️ revue du plan |
+| `/task-build` | 5-6 · implémentation ∥ tests, exécution |
+| `/task-review` | 7 · 🖍️ revue de code guidée |
+| `/task-wrap` | 8 · doc vivante ∥ merge + déploiement local |
+| `/task-close` | 9 · `bd close` + résumé |
+| `/backlog` | État du backlog |
+
+Agents (`.claude/agents/`) : `po`, `architect`, `tester`, `documentalist`, `deployer`. Skills (`.claude/skills/`) : `gitmoji`, `gitflow`, `living-doc`.
+L'agent principal est l'**orchestrateur** : il s'arrête à chaque revue 🖍️ pour que Prysca réponde. Max 2 tâches de front (sans dépendance, chacune dans son worktree), merge séquentiel, tâches `db` jamais en parallèle entre elles.
+
+## Règles dures
+
+- **Jamais de `git push` ni `bd dolt push` sans accord explicite de Prysca.** Jamais de commit direct sur `main`/`develop`.
+- Commits : skill `gitmoji`, toujours `Refs: <id beads>`. Ne jamais `--no-verify`.
+- Backlog uniquement dans beads (pas de TODO Markdown). Notes et décisions de chaque agent sur la tâche (`bd update <id> --append-notes`).
+- Règles métier (charge, priorités, bilans) **uniquement** dans `packages/domain`, fonctions pures, tests ≥ 90 %.
+- Multi-utilisateur dès le départ : `user_id` non nul et indexé sur chaque table métier, utilisateur lu dans la session, accès via repositories, test d'isolation.
+- Design : tokens centralisés, aucune couleur en dur ; rouge/ambre/vert réservés à la charge ; accessibilité AA et clavier.
+- Ne jamais désactiver un test pour le faire passer. Une revue non validée bloque le merge.
+
+## Revues avec Plannotator (PRD §10.7)
+
+Spec/brief : `/plannotator-annotate docs/specs/<id>.md` · Plan : plan mode (hook) · Code : `/plannotator-review` (revue guidée) · Doc vivante : `/plannotator-annotate docs/increments/<id>-<slug>/index.html --render-html`.
+
+## Documentation vivante (PRD §10.8)
+
+Chaque tâche livrée ajoute `docs/increments/<id>-<slug>/index.html` (skill `living-doc`). Index : `docs/increments/index.html`, architecture : `docs/architecture/index.html`.
+
+<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->
 ## Beads Issue Tracker
 
 This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
@@ -46,6 +94,7 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 
    # Team-maintainer opt-in only, unless current instructions forbid it:
    git pull --rebase
+   bd dolt push
    git push
    git status
    ```
@@ -56,22 +105,3 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 - Do not commit or push without clear authority from the active profile or the current user request.
 - If a required sync or push is blocked, stop and report the exact command and error.
 <!-- END BEADS INTEGRATION -->
-
-
-## Build & Test
-
-_Add your build and test commands here_
-
-```bash
-# Example:
-# npm install
-# npm test
-```
-
-## Architecture Overview
-
-_Add a brief overview of your project architecture_
-
-## Conventions & Patterns
-
-_Add your project-specific conventions here_

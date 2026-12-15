@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Numee — Architecture</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:16px/1.5 system-ui;background:#faf6ee;color:#4a443d;max-width:56rem;margin:2rem auto;padding:0 1rem}h1{color:#5f7f5a}</style></head>
+<body><h1>🏗️ Numee — Architecture globale</h1>
+<p>Schéma cible (PRD §8). Le documentaliste le met à jour quand un incrément change l'architecture.</p>
+<pre class="mermaid">
+flowchart LR
+  Web[apps/web · React] -->|REST + cookie httpOnly| Api[apps/api · Fastify]
+  Api --> Domain[packages/domain · règles pures]
+  Api --> Shared[packages/shared · Zod]
+  Web --> Shared
+  Api --> Db[packages/db · Drizzle]
+  Db --> PG[(PostgreSQL 16)]
+  Api -->|iCal lecture seule| Ext[Calendriers externes]
+</pre>
+<script type="module">import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});</script>
+</body></html>

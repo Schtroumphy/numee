@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>{{ID}} — {{TITRE}}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:18px/1.5 system-ui;background:#faf6ee;color:#4a443d}
+section{display:none;min-height:100vh;box-sizing:border-box;padding:3rem 4rem}
+section.on{display:block}h1,h2{color:#5f7f5a}.card{background:#fff;border-radius:12px;padding:1rem 1.5rem}
+nav{position:fixed;bottom:1rem;right:1.5rem;font-size:.85rem;color:#8a8278}
+</style></head><body>
+<section class="on"><h1>{{ID}} · {{TITRE}}</h1><p>{{DATE}} · branche <code>{{BRANCHE}}</code> · <a href="../../specs/{{ID}}.md">spec</a></p></section>
+<section><h2>Le besoin</h2><p>{{USER_STORY}}</p><ul><li>{{CRITERES}}</li></ul></section>
+<section><h2>Ce qui a changé</h2><div class="card">{{AVANT_APRES}}</div></section>
+<section><h2>Architecture</h2><pre class="mermaid">flowchart LR
+  A[Web] --> B[API] --> C[Domain] --> D[(DB)]</pre></section>
+<section><h2>Flux</h2><pre class="mermaid">sequenceDiagram
+  Web->>API: requête
+  API-->>Web: réponse</pre></section>
+<section><h2>Données</h2><pre class="mermaid">erDiagram
+  USERS ||--o{ ITEMS : possede</pre></section>
+<section><h2>⚠️ Points critiques</h2><ul><li>{{POINTS_CRITIQUES}}</li></ul></section>
+<section><h2>Tests</h2><ul><li>Unitaires : {{N}}</li><li>Intégration : {{N}}</li><li>E2E : {{N}}</li></ul></section>
+<section><h2>Décisions</h2><ul><li>{{ADR}}</li></ul></section>
+<section><h2>Et ensuite</h2><ul><li>{{DEBLOQUE}}</li></ul></section>
+<nav id="n"></nav>
+<script type="module">
+import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});
+const s=[...document.querySelectorAll('section')];let i=0;
+const go=k=>{i=Math.max(0,Math.min(s.length-1,k));s.forEach((e,j)=>e.classList.toggle('on',j===i));n.textContent=`${i+1} / ${s.length} · ← →`};
+addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key))go(i+1);if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);if(e.key==='Home')go(0);if(e.key==='End')go(s.length-1)});go(0);
+</script></body></html>
