@@ -59,15 +59,15 @@ Refs: <id beads | none>
 **CA8 · Commit bien formé accepté.** Given un message `🔧 config(web): ajouter la config du lint` suivi de `Refs: numee-rgv.2`, When je commite, Then le commit est accepté. Idem avec `Refs: none`, et avec `Co-Authored-By:` placé après `Refs:`.
 
 **CA9 · Commit mal formé refusé.** Given un message invalide, When je lance `git commit`, Then le commit est refusé avec un message d'erreur en français indiquant la règle violée. Cas à couvrir, chacun étant un refus :
- a. sans emoji (`feat(web): ajouter x`) ;
- b. type inconnu (`✨ truc(web): ajouter x`) ;
- c. emoji qui ne correspond pas au type (`🐛 feat(web): ajouter x`) ;
- d. sans scope (`✨ feat: ajouter x`) ;
- e. description vide ;
- f. première ligne de plus de 72 caractères ;
- g. point final à la description ;
- h. trailer `Refs:` absent ou vide ;
- i. `Co-Authored-By:` placé avant `Refs:`.
+a. sans emoji (`feat(web): ajouter x`) ;
+b. type inconnu (`✨ truc(web): ajouter x`) ;
+c. emoji qui ne correspond pas au type (`🐛 feat(web): ajouter x`) ;
+d. sans scope (`✨ feat: ajouter x`) ;
+e. description vide ;
+f. première ligne de plus de 72 caractères ;
+g. point final à la description ;
+h. trailer `Refs:` absent ou vide ;
+i. `Co-Authored-By:` placé avant `Refs:`.
 
 **CA10 · Pas de contournement silencieux.** Given les contrôles installés, When un nouveau clone installe les dépendances, Then les contrôles avant commit et sur le message sont actifs sans manipulation manuelle supplémentaire.
 

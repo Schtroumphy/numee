@@ -1,6 +1,6 @@
 ---
 description: Étape 4 - l'architecte écrit le plan technique en plan mode (+ ADR si décision structurante), revu par Prysca dans Plannotator.
-argument-hint: "<id-beads>"
+argument-hint: '<id-beads>'
 ---
 
 Étape 4 pour `$ARGUMENTS`. Prérequis : spec validée (`docs/specs/$ARGUMENTS.md`).

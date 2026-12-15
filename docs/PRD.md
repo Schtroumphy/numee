@@ -2,14 +2,14 @@
 
 > **Pour Claude Code** : ce document est la source de vérité du projet. Commence par la section [12. Démarrage pour Claude Code](#12-démarrage-pour-claude-code), qui liste dans l'ordre ce qu'il faut mettre en place avant d'écrire la moindre fonctionnalité.
 
-| | |
-|---|---|
-| **Produit** | Numee, un « personal OS » desktop pour planifier son année, ses mois, ses semaines et ses journées |
-| **Propriétaire produit** | Prysca |
-| **Statut** | v1 à construire. Intégration Claude prévue en v2 |
-| **Maquettes (design)** | [Ouvrir l'artefact de design](https://claude.ai/artifact/6r2vSX5ixFnm4uNhfamG8U) · [lien alternatif](https://claude.ai/code/artifact/2f565276-925a-40f8-a34b-8d90849adafd) |
-| **Dépôt** | `Schtroumphy/numee` |
-| **Date** | 15 décembre 2026 |
+|                          |                                                                                                                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Produit**              | Numee, un « personal OS » desktop pour planifier son année, ses mois, ses semaines et ses journées                                                                         |
+| **Propriétaire produit** | Prysca                                                                                                                                                                     |
+| **Statut**               | v1 à construire. Intégration Claude prévue en v2                                                                                                                           |
+| **Maquettes (design)**   | [Ouvrir l'artefact de design](https://claude.ai/artifact/6r2vSX5ixFnm4uNhfamG8U) · [lien alternatif](https://claude.ai/code/artifact/2f565276-925a-40f8-a34b-8d90849adafd) |
+| **Dépôt**                | `Schtroumphy/numee`                                                                                                                                                        |
+| **Date**                 | 15 décembre 2026                                                                                                                                                           |
 
 > 🎨 **Design de référence** : [https://claude.ai/artifact/6r2vSX5ixFnm4uNhfamG8U](https://claude.ai/artifact/6r2vSX5ixFnm4uNhfamG8U)
 
@@ -57,22 +57,22 @@ Elle aide aussi à **ne pas se surcharger**. Un score de charge colore chaque se
 
 ## 3. Glossaire métier
 
-| Terme | Définition |
-|---|---|
-| **Domaine de vie** | Catégorie personnelle avec un nom et un emoji (🌿 Santé, ✈️ Voyages, 🚀 Carrière, 💰 Finances, 🏡 Maison, 💛 Relations). Personnalisable. |
-| **Objectif annuel** | Objectif rattaché à une année et à un domaine, avec une progression et une image optionnelle. |
-| **Élément du menu** | Chose à faire dans le mois. Types : ✅ À faire, 💭 Envie, 🏃 Sport, 🎬 Sortie, 🧹 Tâche. |
-| **Mes 3 du mois** | Les trois éléments prioritaires du mois. Une 4e est acceptée avec un rappel doux. |
-| **Frigo** 🧊 | Réserve par domaine de vie, qui traverse les mois, pour les envies non urgentes. Un élément au frigo ne compte pas dans la charge. |
-| **Placement** | Action d'affecter un élément du menu à un jour de la semaine. |
-| **Charge** | Score de points d'une semaine, comparé à un seuil réglable. |
-| **Bilan** | Retour sur une période (semaine, mois, année) en quatre champs : ✨ temps forts, 👍 ce qui a marché, 🔧 à améliorer, 🙏 gratitude. |
-| **Temps fort** | Moment marquant, saisissable à tout moment. Il alimente automatiquement les bilans de sa semaine et de son mois. |
-| **Humeur** | Valeur du jour (échelle de 5 emojis) avec une note libre optionnelle, affichée sur la vue Mois. |
-| **Indicateur** | Mesure suivie par l'utilisatrice (ex. budget dépensé, heures de sommeil). |
-| **Rappel** | Action récurrente à faire (ex. « Faire mon budget »), affichée en carte sur Aujourd'hui. |
-| **Jour off** | Jour sans travail. Réduit la capacité de la semaine. |
-| **Calendrier externe** | Calendrier Google, Outlook ou iOS importé en lecture seule. |
+| Terme                  | Définition                                                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **Domaine de vie**     | Catégorie personnelle avec un nom et un emoji (🌿 Santé, ✈️ Voyages, 🚀 Carrière, 💰 Finances, 🏡 Maison, 💛 Relations). Personnalisable. |
+| **Objectif annuel**    | Objectif rattaché à une année et à un domaine, avec une progression et une image optionnelle.                                             |
+| **Élément du menu**    | Chose à faire dans le mois. Types : ✅ À faire, 💭 Envie, 🏃 Sport, 🎬 Sortie, 🧹 Tâche.                                                  |
+| **Mes 3 du mois**      | Les trois éléments prioritaires du mois. Une 4e est acceptée avec un rappel doux.                                                         |
+| **Frigo** 🧊           | Réserve par domaine de vie, qui traverse les mois, pour les envies non urgentes. Un élément au frigo ne compte pas dans la charge.        |
+| **Placement**          | Action d'affecter un élément du menu à un jour de la semaine.                                                                             |
+| **Charge**             | Score de points d'une semaine, comparé à un seuil réglable.                                                                               |
+| **Bilan**              | Retour sur une période (semaine, mois, année) en quatre champs : ✨ temps forts, 👍 ce qui a marché, 🔧 à améliorer, 🙏 gratitude.        |
+| **Temps fort**         | Moment marquant, saisissable à tout moment. Il alimente automatiquement les bilans de sa semaine et de son mois.                          |
+| **Humeur**             | Valeur du jour (échelle de 5 emojis) avec une note libre optionnelle, affichée sur la vue Mois.                                           |
+| **Indicateur**         | Mesure suivie par l'utilisatrice (ex. budget dépensé, heures de sommeil).                                                                 |
+| **Rappel**             | Action récurrente à faire (ex. « Faire mon budget »), affichée en carte sur Aujourd'hui.                                                  |
+| **Jour off**           | Jour sans travail. Réduit la capacité de la semaine.                                                                                      |
+| **Calendrier externe** | Calendrier Google, Outlook ou iOS importé en lecture seule.                                                                               |
 
 ---
 
@@ -85,6 +85,7 @@ L'ordre de construction est **Année → Mois → Semaine → Aujourd'hui → Su
 ### 4.1 Année — vision board
 
 **US-A1** En tant qu'utilisatrice, je vois mes objectifs de l'année sous forme de tuiles, une par domaine.
+
 - Chaque tuile affiche l'emoji du domaine en grand, le titre de l'objectif et une barre de progression vert sauge.
 - Si une image est déposée sur la tuile, elle remplace l'emoji.
 - Un toggle bascule entre **vision board** et **liste**.
@@ -100,12 +101,15 @@ L'ordre de construction est **Année → Mois → Semaine → Aujourd'hui → Su
 **US-M1 Bilan du mois précédent.** En ouvrant un nouveau mois, l'app propose le bilan du mois écoulé, pré-rempli avec les temps forts saisis pendant le mois. On peut le passer et y revenir.
 
 **US-M2 Menu du mois.** Des cartes par type (✅ À faire, 💭 Envies, 🏃 Sport, 🎬 Sorties, 🧹 Tâches). J'ajoute un élément en une ligne (titre, emoji optionnel, domaine optionnel).
+
 - Le sport porte un objectif de séances (« 6/10 séances ») avec une jauge.
 
 **US-M3 Mes 3 du mois.** Une bande en haut du menu affiche trois pastilles étoilées, choisies parmi À faire et Envies.
+
 - Une 4e est acceptée et déclenche le message : « Une 4e ? Rien ne bloque, pense juste au frigo. »
 
 **US-M4 Frigo.** Une carte à part (bleu givré, contour pointillé), avec **un frigo par domaine de vie** (onglets ou groupes par emoji de domaine). J'y envoie une envie d'un geste : elle va dans le frigo de son domaine, ou dans « Sans domaine » si elle n'en a pas. Elle sort du menu actif et ne compte plus dans la charge.
+
 - Au bilan du mois suivant, l'app demande pour chaque élément du frigo : « Je le ressors » ou « Il reste au frigo ».
 
 **US-M5 Semaines du mois.** Le mois affiche ses semaines, chacune colorée selon sa charge (§5). Quand je place un élément, la couleur se met à jour en direct.
@@ -117,6 +121,7 @@ L'ordre de construction est **Année → Mois → Semaine → Aujourd'hui → Su
 **US-S1 Vue calendrier.** Sept colonnes. Les événements des calendriers externes sont en gris, chacun avec une bordure de la couleur de sa source. Les éléments perso sont en vert sauge avec leur emoji. Les jours off ont un bandeau 🛋️.
 
 **US-S2 Sélection puis placement.** Le panneau « À placer cette semaine » liste les éléments du menu du mois pas encore placés.
+
 - Je clique sur un élément, puis un bouton « Placer ici » apparaît dans chaque jour. Un clic place l'élément.
 - Un clic sur un élément placé le renvoie dans le panneau.
 - **Bonus** : glisser-déposer d'un élément sur un jour.
@@ -160,6 +165,7 @@ L'ordre de construction est **Année → Mois → Semaine → Aujourd'hui → Su
 ### 4.6 Transverse
 
 **US-X1 Calendriers externes.** Dans les réglages, j'ajoute une source (nom, couleur, URL iCal). Une synchronisation manuelle et une synchronisation périodique (toutes les 30 min quand l'app est ouverte) importent les événements en lecture seule.
+
 - Google : « Adresse secrète au format iCal ».
 - Outlook : calendrier publié au format ICS.
 - iOS / iCloud : calendrier public (lien `webcal://`). CalDAV iCloud est une évolution possible.
@@ -177,13 +183,13 @@ L'ordre de construction est **Année → Mois → Semaine → Aujourd'hui → Su
 
 - Chaque élément placé dans la semaine rapporte des points. **Les points se règlent à la création de l'élément** : le formulaire pré-remplit la valeur par défaut de son type, que l'utilisatrice ajuste (0 à 5). Valeurs par défaut, modifiables dans les réglages :
 
-| Type | Points |
-|---|---|
-| Rendez-vous perso | 1 |
-| Sortie | 1 |
-| Tâche / À faire | 1 |
-| Séance de sport | 1 (réglable à 0 si l'utilisatrice veut le compter comme bien-être) |
-| Événement externe | 1 par tranche de 2 h, arrondi au supérieur |
+| Type              | Points                                                             |
+| ----------------- | ------------------------------------------------------------------ |
+| Rendez-vous perso | 1                                                                  |
+| Sortie            | 1                                                                  |
+| Tâche / À faire   | 1                                                                  |
+| Séance de sport   | 1 (réglable à 0 si l'utilisatrice veut le compter comme bien-être) |
+| Événement externe | 1 par tranche de 2 h, arrondi au supérieur                         |
 
 - Les points restent modifiables ensuite sur l'élément. Un élément à 0 point (ex. une séance de sport vécue comme du bien-être) ne compte pas dans la charge.
 - **Capacité** = seuil × (jours ouvrés non off / jours ouvrés). Un jour off réduit donc la capacité au lieu d'ajouter des points.
@@ -247,18 +253,18 @@ Proposition à valider par l'agent architecte au démarrage. Toute déviation es
 
 ### 8.1 Stack
 
-| Couche | Choix |
-|---|---|
-| Monorepo | pnpm workspaces |
-| Front | React + TypeScript + Vite, React Router, TanStack Query, Tailwind CSS avec tokens de thème |
-| Back | Node.js + TypeScript, Fastify, API REST |
-| Validation | Zod, schémas partagés front/back |
-| Base | PostgreSQL 16 en Docker |
-| ORM et migrations | Drizzle ORM + drizzle-kit |
-| Auth | Better Auth (e-mail et mot de passe, sessions en base) |
-| Calendriers | Parsing ICS côté serveur (`node-ical` ou équivalent) |
-| Tests | Vitest + Testing Library (unitaire), Vitest + Postgres Docker (intégration), Playwright (E2E) |
-| Qualité | ESLint, Prettier, Husky + lint-staged, commitlint (gitmoji) |
+| Couche            | Choix                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| Monorepo          | pnpm workspaces                                                                               |
+| Front             | React + TypeScript + Vite, React Router, TanStack Query, Tailwind CSS avec tokens de thème    |
+| Back              | Node.js + TypeScript, Fastify, API REST                                                       |
+| Validation        | Zod, schémas partagés front/back                                                              |
+| Base              | PostgreSQL 16 en Docker                                                                       |
+| ORM et migrations | Drizzle ORM + drizzle-kit                                                                     |
+| Auth              | Better Auth (e-mail et mot de passe, sessions en base)                                        |
+| Calendriers       | Parsing ICS côté serveur (`node-ical` ou équivalent)                                          |
+| Tests             | Vitest + Testing Library (unitaire), Vitest + Postgres Docker (intégration), Playwright (E2E) |
+| Qualité           | ESLint, Prettier, Husky + lint-staged, commitlint (gitmoji)                                   |
 
 L'app reste une app web ouverte dans le navigateur en local. Un empaquetage desktop (Tauri) est une évolution possible sans changer le code front.
 
@@ -303,27 +309,27 @@ numee/
 
 Toutes les tables ont `id`, `user_id`, `created_at`, `updated_at`.
 
-| Table | Champs principaux |
-|---|---|
-| `users` | email, name, (tables d'auth gérées par Better Auth) |
-| `user_settings` | timezone, week_start, review_day, load_threshold, load_points (json) |
-| `life_domains` | name, emoji, position |
-| `annual_goals` | year, domain_id, title, description, progress, image_path (fichier local), status |
-| `items` | type (todo, wish, sport, outing, chore), title, emoji, domain_id, goal_id, month (YYYY-MM, nul si au frigo), status (menu, fridge, done, dropped), is_month_priority, target_count, done_count, load_points (défaut du type, réglé à la création) |
-| `placements` | item_id, date, start_time, end_time |
-| `events` | title, emoji, starts_at, ends_at, all_day |
-| `days_off` | date, label |
-| `calendar_sources` | name, provider, ics_url (chiffré), color, last_synced_at |
-| `external_events` | source_id, uid, title, starts_at, ends_at, all_day |
-| `week_lists` | week (YYYY-Www), kind (groceries, prep), label, emoji, checked, position |
-| `daily_priorities` | date, item_id ou label, done, position |
-| `moods` | date (unique par user), value (1 à 5), note (texte libre, optionnel) |
-| `notes` | date, content |
-| `highlights` | date, text |
-| `reviews` | scope (week, month, year), period (YYYY-Www, YYYY-MM, YYYY), worked, improve, gratitude, highlights_summary, load_planned, load_actual, status (draft, done) |
-| `indicators` | name, unit, frequency, target |
-| `indicator_entries` | indicator_id, date, value |
-| `reminders` | title, rrule, linked_screen, next_due_at, last_done_at |
+| Table               | Champs principaux                                                                                                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`             | email, name, (tables d'auth gérées par Better Auth)                                                                                                                                                                                               |
+| `user_settings`     | timezone, week_start, review_day, load_threshold, load_points (json)                                                                                                                                                                              |
+| `life_domains`      | name, emoji, position                                                                                                                                                                                                                             |
+| `annual_goals`      | year, domain_id, title, description, progress, image_path (fichier local), status                                                                                                                                                                 |
+| `items`             | type (todo, wish, sport, outing, chore), title, emoji, domain_id, goal_id, month (YYYY-MM, nul si au frigo), status (menu, fridge, done, dropped), is_month_priority, target_count, done_count, load_points (défaut du type, réglé à la création) |
+| `placements`        | item_id, date, start_time, end_time                                                                                                                                                                                                               |
+| `events`            | title, emoji, starts_at, ends_at, all_day                                                                                                                                                                                                         |
+| `days_off`          | date, label                                                                                                                                                                                                                                       |
+| `calendar_sources`  | name, provider, ics_url (chiffré), color, last_synced_at                                                                                                                                                                                          |
+| `external_events`   | source_id, uid, title, starts_at, ends_at, all_day                                                                                                                                                                                                |
+| `week_lists`        | week (YYYY-Www), kind (groceries, prep), label, emoji, checked, position                                                                                                                                                                          |
+| `daily_priorities`  | date, item_id ou label, done, position                                                                                                                                                                                                            |
+| `moods`             | date (unique par user), value (1 à 5), note (texte libre, optionnel)                                                                                                                                                                              |
+| `notes`             | date, content                                                                                                                                                                                                                                     |
+| `highlights`        | date, text                                                                                                                                                                                                                                        |
+| `reviews`           | scope (week, month, year), period (YYYY-Www, YYYY-MM, YYYY), worked, improve, gratitude, highlights_summary, load_planned, load_actual, status (draft, done)                                                                                      |
+| `indicators`        | name, unit, frequency, target                                                                                                                                                                                                                     |
+| `indicator_entries` | indicator_id, date, value                                                                                                                                                                                                                         |
+| `reminders`         | title, rrule, linked_screen, next_due_at, last_done_at                                                                                                                                                                                            |
 
 ---
 
@@ -386,24 +392,24 @@ Refs: <id beads>
 
 **Correspondances principales** :
 
-| Emoji | Type | Usage |
-|---|---|---|
-| 🎉 | init | Initialisation du projet |
-| ✨ | feat | Nouvelle fonctionnalité |
-| 🐛 | fix | Correction de bug |
-| ♻️ | refactor | Refactorisation |
-| 💄 | ui | Style, UI |
-| ✅ | test | Ajout ou mise à jour de tests |
-| 📝 | docs | Documentation (dont doc vivante) |
-| 🗃️ | db | Schéma, migrations |
-| 🔧 | config | Configuration |
-| 🐳 | docker | Docker |
-| 🚀 | deploy | Déploiement |
-| 🔒 | security | Sécurité |
-| 🏗️ | archi | Changement d'architecture |
-| ⬆️ | deps | Mise à jour de dépendances |
-| 🔥 | remove | Suppression de code ou de fichiers |
-| 🚧 | wip | Travail en cours (jamais sur `develop`) |
+| Emoji | Type     | Usage                                   |
+| ----- | -------- | --------------------------------------- |
+| 🎉    | init     | Initialisation du projet                |
+| ✨    | feat     | Nouvelle fonctionnalité                 |
+| 🐛    | fix      | Correction de bug                       |
+| ♻️    | refactor | Refactorisation                         |
+| 💄    | ui       | Style, UI                               |
+| ✅    | test     | Ajout ou mise à jour de tests           |
+| 📝    | docs     | Documentation (dont doc vivante)        |
+| 🗃️    | db       | Schéma, migrations                      |
+| 🔧    | config   | Configuration                           |
+| 🐳    | docker   | Docker                                  |
+| 🚀    | deploy   | Déploiement                             |
+| 🔒    | security | Sécurité                                |
+| 🏗️    | archi    | Changement d'architecture               |
+| ⬆️    | deps     | Mise à jour de dépendances              |
+| 🔥    | remove   | Suppression de code ou de fichiers      |
+| 🚧    | wip      | Travail en cours (jamais sur `develop`) |
 
 **Règles** : un commit = un changement logique ; description de 72 caractères max ; scope = paquet ou écran (`web`, `api`, `domain`, `db`, `mois`, `semaine`…) ; toujours le `Refs:` beads. commitlint vérifie le format en hook `commit-msg`.
 
@@ -463,20 +469,20 @@ flowchart TD
     H2 --> I
 ```
 
-| # | Étape | Qui | En parallèle avec | Sortie |
-|---|---|---|---|---|
-| 1 | Prise de la tâche | Orchestrateur | Autres tâches indépendantes | Tâche claimée, branche et worktree |
-| 2a | Questions métier | PO | 2b | Critères d'acceptation Given/When/Then |
-| 2b | Contexte de l'existant | Archi | 2a | Brief : fichiers, flux et décisions déjà en place que la tâche touche |
-| 3 | 🖍️ Raffinage annoté | Prysca + PO | — | Spec `docs/specs/<id>.md` validée |
-| 4 | Plan technique, 🖍️ revu | Archi | — | Plan validé dans Plannotator |
-| 5a | Implémentation | Archi | 5b | Code et commits gitmoji |
-| 5b | Écriture des tests | Testeur | 5a | Tests rouges tirés des critères |
-| 6 | Exécution des tests | Testeur | — | Tests verts ou retour à 5a |
-| 7 | 🖍️ Revue de code guidée | Prysca + Archi | — | Commentaires traités, revue validée |
-| 8a | Doc vivante | Documentaliste | 8b | `docs/increments/<id>-<slug>/` |
-| 8b | Merge et déploiement local | Deployer | 8a | App à jour en local |
-| 9 | Clôture | Orchestrateur | — | `bd close`, résumé court pour Prysca |
+| #   | Étape                      | Qui            | En parallèle avec           | Sortie                                                                |
+| --- | -------------------------- | -------------- | --------------------------- | --------------------------------------------------------------------- |
+| 1   | Prise de la tâche          | Orchestrateur  | Autres tâches indépendantes | Tâche claimée, branche et worktree                                    |
+| 2a  | Questions métier           | PO             | 2b                          | Critères d'acceptation Given/When/Then                                |
+| 2b  | Contexte de l'existant     | Archi          | 2a                          | Brief : fichiers, flux et décisions déjà en place que la tâche touche |
+| 3   | 🖍️ Raffinage annoté        | Prysca + PO    | —                           | Spec `docs/specs/<id>.md` validée                                     |
+| 4   | Plan technique, 🖍️ revu    | Archi          | —                           | Plan validé dans Plannotator                                          |
+| 5a  | Implémentation             | Archi          | 5b                          | Code et commits gitmoji                                               |
+| 5b  | Écriture des tests         | Testeur        | 5a                          | Tests rouges tirés des critères                                       |
+| 6   | Exécution des tests        | Testeur        | —                           | Tests verts ou retour à 5a                                            |
+| 7   | 🖍️ Revue de code guidée    | Prysca + Archi | —                           | Commentaires traités, revue validée                                   |
+| 8a  | Doc vivante                | Documentaliste | 8b                          | `docs/increments/<id>-<slug>/`                                        |
+| 8b  | Merge et déploiement local | Deployer       | 8a                          | App à jour en local                                                   |
+| 9   | Clôture                    | Orchestrateur  | —                           | `bd close`, résumé court pour Prysca                                  |
 
 **Règles de parallélisme**
 
@@ -573,17 +579,17 @@ Cette documentation sert aussi d'entrée au **brief de contexte** de l'architect
 
 ## 11. Jalons (epics beads)
 
-| # | Epic | Contenu |
-|---|---|---|
-| 0 | **Socle** | Monorepo, Docker Postgres, Drizzle, Fastify, React, auth multi-utilisateur, thème et layout (sidebar), CI locale (lint, tests), skills, agents, beads, Plannotator, doc vivante |
-| 1 | **Année** | Domaines, objectifs, vision board et liste, bilan annuel |
-| 2 | **Mois** | Menu, Mes 3, frigo, bilan mensuel, semaines colorées, humeurs |
-| 3 | **Semaine** | Vue calendrier, sélection puis placement, rendez-vous, jours off, charge, courses et préparation, bilan hebdo |
-| 4 | **Calendriers externes** | Sources iCal, synchronisation, affichage en lecture seule |
-| 5 | **Aujourd'hui** | Priorités du jour, humeur, notes, temps forts, rappels dus, indicateurs à saisir |
-| 6 | **Suivi** | Indicateurs et graphiques, rappels, historique des bilans, réglage du seuil |
-| 7 | **Bonus** | Glisser-déposer, sauvegarde et restauration, empaquetage desktop |
-| v2 | **Claude** | Synthèse des bilans, proposition de plan de semaine, alertes d'objectifs, rééquilibrage de charge |
+| #   | Epic                     | Contenu                                                                                                                                                                         |
+| --- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0   | **Socle**                | Monorepo, Docker Postgres, Drizzle, Fastify, React, auth multi-utilisateur, thème et layout (sidebar), CI locale (lint, tests), skills, agents, beads, Plannotator, doc vivante |
+| 1   | **Année**                | Domaines, objectifs, vision board et liste, bilan annuel                                                                                                                        |
+| 2   | **Mois**                 | Menu, Mes 3, frigo, bilan mensuel, semaines colorées, humeurs                                                                                                                   |
+| 3   | **Semaine**              | Vue calendrier, sélection puis placement, rendez-vous, jours off, charge, courses et préparation, bilan hebdo                                                                   |
+| 4   | **Calendriers externes** | Sources iCal, synchronisation, affichage en lecture seule                                                                                                                       |
+| 5   | **Aujourd'hui**          | Priorités du jour, humeur, notes, temps forts, rappels dus, indicateurs à saisir                                                                                                |
+| 6   | **Suivi**                | Indicateurs et graphiques, rappels, historique des bilans, réglage du seuil                                                                                                     |
+| 7   | **Bonus**                | Glisser-déposer, sauvegarde et restauration, empaquetage desktop                                                                                                                |
+| v2  | **Claude**               | Synthèse des bilans, proposition de plan de semaine, alertes d'objectifs, rééquilibrage de charge                                                                               |
 
 ---
 
@@ -605,13 +611,13 @@ Dans l'ordre :
 
 ## 13. Décisions prises (15 décembre 2026)
 
-| # | Sujet | Décision |
-|---|---|---|
-| 1 | Charge | Points par élément, réglés à la création (défaut selon le type, 0 à 5). Le sport compte selon les points qu'on lui donne. |
-| 2 | Frigo | Un frigo par domaine de vie, plus un « Sans domaine ». |
-| 3 | Humeurs | 5 emojis et une note libre optionnelle. |
-| 4 | Indicateurs | Liste de départ : budget, sommeil, séances de sport. Personnalisable. |
-| 5 | Rappels | Dans l'app uniquement en v1. Notifications du navigateur dans une version ultérieure, sans priorité. |
-| 6 | Vision board | Images stockées en local sur disque (volume Docker `uploads`), référencées par chemin en base. |
+| #   | Sujet        | Décision                                                                                                                  |
+| --- | ------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Charge       | Points par élément, réglés à la création (défaut selon le type, 0 à 5). Le sport compte selon les points qu'on lui donne. |
+| 2   | Frigo        | Un frigo par domaine de vie, plus un « Sans domaine ».                                                                    |
+| 3   | Humeurs      | 5 emojis et une note libre optionnelle.                                                                                   |
+| 4   | Indicateurs  | Liste de départ : budget, sommeil, séances de sport. Personnalisable.                                                     |
+| 5   | Rappels      | Dans l'app uniquement en v1. Notifications du navigateur dans une version ultérieure, sans priorité.                      |
+| 6   | Vision board | Images stockées en local sur disque (volume Docker `uploads`), référencées par chemin en base.                            |
 
 Les nouvelles questions métier sont posées par l'agent PO au fil des tâches.

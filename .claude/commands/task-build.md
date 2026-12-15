@@ -1,6 +1,6 @@
 ---
 description: Étapes 5-6 - implémentation (architecte) en parallèle de l'écriture des tests (testeur), puis exécution des tests et boucle jusqu'au vert.
-argument-hint: "<id-beads>"
+argument-hint: '<id-beads>'
 ---
 
 Étapes 5 et 6 pour `$ARGUMENTS`. Prérequis : plan validé. Travaille dans la branche / le worktree de la tâche.

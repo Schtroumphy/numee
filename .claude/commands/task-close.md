@@ -1,6 +1,6 @@
 ---
 description: Étape 9 - ferme la tâche beads et donne à Prysca un résumé court.
-argument-hint: "<id-beads>"
+argument-hint: '<id-beads>'
 ---
 
 Étape 9 pour `$ARGUMENTS`.

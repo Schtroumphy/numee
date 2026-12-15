@@ -1,9 +1,6 @@
 {
   "permissions": {
-    "deny": [
-      "Bash(git push:*)",
-      "Bash(bd dolt push:*)"
-    ]
+    "deny": ["Bash(git push:*)", "Bash(bd dolt push:*)"]
   },
   "hooks": {
     "SessionStart": [

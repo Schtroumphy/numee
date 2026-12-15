@@ -1,6 +1,6 @@
 ---
 description: Étape 1 - prend une tâche beads (claim), crée la branche feature et, si besoin, le worktree.
-argument-hint: "[id-beads]"
+argument-hint: '[id-beads]'
 ---
 
 Étape 1 du process Numee. Applique les skills `gitflow` et `gitmoji`.

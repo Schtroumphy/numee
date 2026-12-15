@@ -21,24 +21,24 @@ Si le contexte de session impose une ligne d'attribution (`Co-Authored-By: …`)
 
 ## Correspondances
 
-| Emoji | Type | Usage |
-|---|---|---|
-| 🎉 | init | Initialisation du projet |
-| ✨ | feat | Nouvelle fonctionnalité |
-| 🐛 | fix | Correction de bug |
-| ♻️ | refactor | Refactorisation |
-| 💄 | ui | Style, UI |
-| ✅ | test | Ajout ou mise à jour de tests |
-| 📝 | docs | Documentation (dont doc vivante) |
-| 🗃️ | db | Schéma, migrations |
-| 🔧 | config | Configuration |
-| 🐳 | docker | Docker |
-| 🚀 | deploy | Déploiement |
-| 🔒 | security | Sécurité |
-| 🏗️ | archi | Changement d'architecture |
-| ⬆️ | deps | Mise à jour de dépendances |
-| 🔥 | remove | Suppression de code ou de fichiers |
-| 🚧 | wip | Travail en cours (**jamais sur `develop`**) |
+| Emoji | Type     | Usage                                       |
+| ----- | -------- | ------------------------------------------- |
+| 🎉    | init     | Initialisation du projet                    |
+| ✨    | feat     | Nouvelle fonctionnalité                     |
+| 🐛    | fix      | Correction de bug                           |
+| ♻️    | refactor | Refactorisation                             |
+| 💄    | ui       | Style, UI                                   |
+| ✅    | test     | Ajout ou mise à jour de tests               |
+| 📝    | docs     | Documentation (dont doc vivante)            |
+| 🗃️    | db       | Schéma, migrations                          |
+| 🔧    | config   | Configuration                               |
+| 🐳    | docker   | Docker                                      |
+| 🚀    | deploy   | Déploiement                                 |
+| 🔒    | security | Sécurité                                    |
+| 🏗️    | archi    | Changement d'architecture                   |
+| ⬆️    | deps     | Mise à jour de dépendances                  |
+| 🔥    | remove   | Suppression de code ou de fichiers          |
+| 🚧    | wip      | Travail en cours (**jamais sur `develop`**) |
 
 ## Règles
 

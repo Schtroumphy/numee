@@ -17,17 +17,17 @@ Arborescence : `apps/web`, `apps/api`, `packages/{domain,shared,db}`, `e2e/`, `d
 
 Une tâche beads = une branche `feature/<id>-<slug>`. Commandes slash, dans l'ordre :
 
-| Commande | Étape |
-|---|---|
-| `/task [id]` | Orchestre tout le cycle |
-| `/task-start` | 1 · claim, branche, worktree |
-| `/task-refine` | 2-3 · PO ∥ Archi, 🖍️ spec annotée |
-| `/task-plan` | 4 · plan technique, 🖍️ revue du plan |
-| `/task-build` | 5-6 · implémentation ∥ tests, exécution |
-| `/task-review` | 7 · 🖍️ revue de code guidée |
-| `/task-wrap` | 8 · doc vivante ∥ merge + déploiement local |
-| `/task-close` | 9 · `bd close` + résumé |
-| `/backlog` | État du backlog |
+| Commande       | Étape                                       |
+| -------------- | ------------------------------------------- |
+| `/task [id]`   | Orchestre tout le cycle                     |
+| `/task-start`  | 1 · claim, branche, worktree                |
+| `/task-refine` | 2-3 · PO ∥ Archi, 🖍️ spec annotée           |
+| `/task-plan`   | 4 · plan technique, 🖍️ revue du plan        |
+| `/task-build`  | 5-6 · implémentation ∥ tests, exécution     |
+| `/task-review` | 7 · 🖍️ revue de code guidée                 |
+| `/task-wrap`   | 8 · doc vivante ∥ merge + déploiement local |
+| `/task-close`  | 9 · `bd close` + résumé                     |
+| `/backlog`     | État du backlog                             |
 
 Agents (`.claude/agents/`) : `po`, `architect`, `tester`, `documentalist`, `deployer`. Skills (`.claude/skills/`) : `gitmoji`, `gitflow`, `living-doc`.
 L'agent principal est l'**orchestrateur** : il s'arrête à chaque revue 🖍️ pour que Prysca réponde. Max 2 tâches de front (sans dépendance, chacune dans son worktree), merge séquentiel, tâches `db` jamais en parallèle entre elles.
@@ -51,6 +51,7 @@ Spec/brief : `/plannotator-annotate docs/specs/<id>.md` · Plan : plan mode (hoo
 Chaque tâche livrée ajoute `docs/increments/<id>-<slug>/index.html` (skill `living-doc`). Index : `docs/increments/index.html`, architecture : `docs/architecture/index.html`.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->
+
 ## Beads Issue Tracker
 
 This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
@@ -101,7 +102,9 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 5. **Hand off** - Summarize changes, validation, issue status, and any blocked sync/commit/push step
 
 **Critical rules:**
+
 - Explicit user or orchestrator instructions override this Beads block.
 - Do not commit or push without clear authority from the active profile or the current user request.
 - If a required sync or push is blocked, stop and report the exact command and error.
+
 <!-- END BEADS INTEGRATION -->

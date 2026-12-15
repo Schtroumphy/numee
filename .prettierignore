@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+.beads
+docs/**/*.html
+AGENTS.md
+node_modules
+dist
+coverage

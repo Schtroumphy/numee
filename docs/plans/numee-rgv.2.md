@@ -116,19 +116,19 @@ Niveau 2, hooks réels (CA1, CA5 à CA7, CA9, CA10), script `tools/verify-hooks.
 
 ## 7. Critères d'acceptation et vérification
 
-| CA | Vérification |
-|---|---|
-| CA1 | Clone neuf, `pnpm install` à la racine, `pnpm -r list --depth -1` affiche les six espaces (automatisé dans `verify-hooks.sh`). |
-| CA2 | `pnpm typecheck` OK ; dans le clone jetable, un `any` implicite dans un espace fait échouer la commande en nommant le fichier. |
-| CA3 | `pnpm lint` OK ; dans le clone jetable, une violation fait échouer avec la règle et la ligne. |
-| CA4 | Fichier mal formaté : `pnpm format` échoue ; `pnpm format:fix` puis `pnpm format` réussit. |
-| CA5 | Clone jetable : fichier indexé fautif, `git commit` refusé, HEAD inchangé, détail ESLint affiché. |
-| CA6 | Clone jetable : fichier mal formaté indexé, commit accepté, contenu reformaté dans le commit. |
-| CA7 | Clone jetable : un fichier fautif non indexé et un fichier sain indexé, le commit passe. |
-| CA8 | Vitest (trois variantes) et un vrai commit conforme dans le clone jetable. |
-| CA9 | Vitest cas a à i (règle attendue, message en français) et refus réel de deux messages dans le clone jetable. |
+| CA   | Vérification                                                                                                                                                           |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CA1  | Clone neuf, `pnpm install` à la racine, `pnpm -r list --depth -1` affiche les six espaces (automatisé dans `verify-hooks.sh`).                                         |
+| CA2  | `pnpm typecheck` OK ; dans le clone jetable, un `any` implicite dans un espace fait échouer la commande en nommant le fichier.                                         |
+| CA3  | `pnpm lint` OK ; dans le clone jetable, une violation fait échouer avec la règle et la ligne.                                                                          |
+| CA4  | Fichier mal formaté : `pnpm format` échoue ; `pnpm format:fix` puis `pnpm format` réussit.                                                                             |
+| CA5  | Clone jetable : fichier indexé fautif, `git commit` refusé, HEAD inchangé, détail ESLint affiché.                                                                      |
+| CA6  | Clone jetable : fichier mal formaté indexé, commit accepté, contenu reformaté dans le commit.                                                                          |
+| CA7  | Clone jetable : un fichier fautif non indexé et un fichier sain indexé, le commit passe.                                                                               |
+| CA8  | Vitest (trois variantes) et un vrai commit conforme dans le clone jetable.                                                                                             |
+| CA9  | Vitest cas a à i (règle attendue, message en français) et refus réel de deux messages dans le clone jetable.                                                           |
 | CA10 | Clone neuf, `pnpm install` seul : `git config core.hooksPath` vaut `.husky/_` et un commit invalide est refusé ; idem dans un `git worktree add` après `pnpm install`. |
-| CA11 | Relecture du README : commandes `typecheck`, `lint`, `format`, `format:fix`, `check`, `test:commitlint`, format de commit, prérequis worktree, tout en français. |
+| CA11 | Relecture du README : commandes `typecheck`, `lint`, `format`, `format:fix`, `check`, `test:commitlint`, format de commit, prérequis worktree, tout en français.       |
 
 ## 8. Points à confirmer par Prysca
 
