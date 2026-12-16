@@ -46,19 +46,25 @@ if (migrations.run) {
 }
 
 console.log('4/4 Santé…');
+const services = spawnSync('docker', [...COMPOSE, 'config', '--services'], {
+  cwd: ROOT,
+  encoding: 'utf8',
+  stdio: ['ignore', 'pipe', 'inherit'],
+});
+const apiDeclared = services.status === 0 && services.stdout.split(/\r?\n/).includes('api');
 const ps = spawnSync('docker', [...COMPOSE, 'ps', '--status', 'running', '--quiet', 'api'], {
   cwd: ROOT,
   encoding: 'utf8',
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 const apiRunning = ps.status === 0 && ps.stdout.trim() !== '';
-const url = `http://localhost:${env.API_PORT ?? 3000}/health`;
+const url = `http://localhost:${env.API_PORT || 3000}/health`;
 let status = await healthStatus(url);
-for (let i = 0; apiRunning && (status === null || status >= 500) && i < 30; i++) {
+for (let i = 0; apiDeclared && apiRunning && (status === null || status >= 500) && i < 30; i++) {
   await new Promise((done) => setTimeout(done, 1000));
   status = await healthStatus(url);
 }
-const health = decideHealth({ apiRunning, status });
+const health = decideHealth({ apiDeclared, apiRunning, status });
 if (health.outcome === 'failed') {
   console.error(health.message);
   process.exit(1);

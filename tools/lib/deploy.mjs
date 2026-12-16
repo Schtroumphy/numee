@@ -5,10 +5,14 @@ export function decideMigrations(rootScripts = {}) {
 
 /**
  * Décide de l'issue de la vérification de santé (pur).
- * apiRunning : le service api est-il lancé ? status : code HTTP de /health, ou null si injoignable.
+ * apiDeclared : le service api est-il déclaré dans la config compose ?
+ * apiRunning : est-il lancé ? status : code HTTP de /health, ou null si injoignable.
  */
-export function decideHealth({ apiRunning, status }) {
-  if (!apiRunning) return { outcome: 'skipped' };
+export function decideHealth({ apiDeclared, apiRunning, status }) {
+  if (!apiDeclared) return { outcome: 'skipped' };
+  if (!apiRunning) {
+    return { outcome: 'failed', message: "Le service api est déclaré mais n'est pas lancé." };
+  }
   if (status !== null && status >= 200 && status < 300) return { outcome: 'ok' };
   return {
     outcome: 'failed',
