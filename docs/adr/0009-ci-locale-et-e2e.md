@@ -1,6 +1,6 @@
 # ADR 0009 — CI locale et tests e2e Playwright
 
-- **Statut** : proposé
+- **Statut** : accepté
 - **Date** : 2026-12-16
 - **Tâche** : numee-rgv.10
 

@@ -27,6 +27,10 @@ pnpm install
 | `pnpm format:fix`                       | Reformate les fichiers avec Prettier                     |
 | `pnpm test:commitlint`                  | Teste les règles de format des messages de commit        |
 | `pnpm check`                            | Enchaîne typecheck, lint, format et test:commitlint      |
+| `pnpm test:int`                         | Tests d'intégration (démarre la base, base `numee_test`) |
+| `pnpm e2e:install`                      | Télécharge Chromium pour Playwright (une fois)           |
+| `pnpm test:e2e`                         | Tests de bout en bout sur une pile isolée (`numee_e2e`)  |
+| `pnpm ci:local`                         | CI locale complète (`--sans-docker`, `--sans-e2e`)       |
 | `pnpm --filter @numee/domain typecheck` | Cible un seul espace de travail                          |
 | `bash tools/verify-hooks.sh`            | Vérifie les hooks réels dans un clone jetable            |
 
