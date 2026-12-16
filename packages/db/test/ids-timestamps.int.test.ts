@@ -59,6 +59,6 @@ describe('identifiants et horodatages (CA3)', () => {
     await new Promise((r) => setTimeout(r, 25));
     await pool.query('UPDATE users SET name = $1 WHERE id = $2', ['Brut', u!.id]);
     const rows = await q(pool, 'SELECT updated_at FROM users WHERE id = $1', [u!.id]);
-    expect(new Date(String(rows[0]?.updated_at)).getTime()).toBeGreaterThan(u!.updatedAt.getTime());
+    expect((rows[0]?.updated_at as Date).getTime()).toBeGreaterThan(u!.updatedAt.getTime());
   });
 });
