@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as domain from './index.js';
 
 describe('surface publique de @numee/domain', () => {
-  it('réexporte les réglages et le domaine de charge, sans fuite de dates.ts', () => {
+  it('réexporte les réglages, le domaine de charge et de l’année, sans fuite de dates.ts', () => {
     expect(Object.keys(domain).sort()).toEqual(
       [
         // settings
@@ -26,6 +26,16 @@ describe('surface publique de @numee/domain', () => {
         'itemPoints',
         'levelFor',
         'proposeMove',
+        // year
+        'DEFAULT_LIFE_DOMAINS',
+        'GOAL_STATUSES',
+        'PROGRESS_MAX',
+        'PROGRESS_MIN',
+        'YEAR_MAX',
+        'YEAR_MIN',
+        'isGoalStatus',
+        'isValidGoalYear',
+        'isValidProgress',
       ].sort(),
     );
   });
