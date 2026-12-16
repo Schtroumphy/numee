@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>numee-rgv.9 — UI d'authentification</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:18px/1.5 system-ui;background:#faf6ee;color:#4a443d}
+section{display:none;min-height:100vh;box-sizing:border-box;padding:3rem 4rem}
+section.on{display:block}h1,h2{color:#5f7f5a}.card{background:#fff;border-radius:12px;padding:1rem 1.5rem}
+nav{position:fixed;bottom:1rem;right:1.5rem;font-size:.85rem;color:#8a8278}
+li{margin:.3rem 0}code{background:#fff;padding:0 .25rem;border-radius:4px}
+</style></head><body>
+<section class="on"><h1>numee-rgv.9 · UI d'authentification</h1>
+<p>2026-12-16 · branche <code>feature/numee-rgv.9-ui-auth</code> · <a href="../../specs/numee-rgv.9.md">spec</a> · <a href="../../specs/numee-rgv.9-plan.md">plan</a> · <a href="../../adr/0008-ui-auth-web.md">ADR 0008</a></p>
+<p>Epic 0 · Socle P0. Inscription, connexion, déconnexion et routes protégées côté web.</p></section>
+
+<section><h2>Le besoin</h2>
+<p><strong>US-X3</strong> : créer un compte, se connecter avec e-mail et mot de passe, se déconnecter, pour que les données soient privées.</p>
+<ul>
+<li>CA1 : une page protégée sans session redirige vers <code>/connexion</code> et revient à la page demandée ensuite ; « Chargement… » pendant la vérification.</li>
+<li>CA2 : connectée, <code>/connexion</code> et <code>/inscription</code> renvoient à l'accueil.</li>
+<li>CA3-CA4 : inscription (nom facultatif) et connexion mettent la session à jour sans rechargement.</li>
+<li>CA5 : validation locale (schémas Zod partagés), focus sur le premier champ en erreur.</li>
+<li>CA6 : erreurs API en français, sans distinguer compte inexistant et mot de passe faux.</li>
+<li>CA7 : déconnexion qui vide session et cache ; un 401 renvoie à la connexion.</li>
+<li>CA8 : accessibilité AA, clavier, aucune couleur en dur, erreurs sur un token dédié.</li>
+</ul></section>
+
+<section><h2>Ce qui a changé</h2><div class="card">
+<p><strong>Avant</strong> : le web n'avait qu'<code>apiGet</code>, aucune garde de routes, aucune couleur d'erreur.</p>
+<p><strong>Après</strong> :</p>
+<ul>
+<li>Pages <code>/connexion</code> et <code>/inscription</code> (écran centré, sans sidebar), composants <code>Field</code>, <code>Button</code>, <code>FormError</code>.</li>
+<li>Bouton « Se déconnecter » en bas de la sidebar (<code>UserMenu</code>), avec nom ou e-mail affiché.</li>
+<li>Toutes les pages, y compris le 404, passent par <code>RequireAuth</code> ; <code>AppLayout</code> n'est rendu qu'une fois la session confirmée.</li>
+<li>Token d'erreur violet <code>--color-error: #5b2a86</code> / <code>--color-error-bg: #ece4f8</code>.</li>
+<li>Textes FR dans <code>fr.ts</code>, <code>apiPost</code> et schémas de session dans <code>@numee/shared</code>. 49 fichiers modifiés (3105 ajouts, 64 suppressions).</li>
+</ul>
+<p>Aucune capture d'écran n'est jointe à cet incrément.</p></div></section>
+
+<section><h2>Architecture</h2><pre class="mermaid">flowchart LR
+  Router[router.tsx] --> Req[RequireAuth]
+  Router --> Red[RedirectIfAuthenticated]
+  Req --> Sess[useSession · requête TanStack 'session']
+  Red --> Sess
+  Req --> Layout[AppLayout · Sidebar · UserMenu]
+  Red --> Pages[LoginPage · SignUpPage · useAuthForm]
+  Pages --> Auth[api/auth.ts · mutations]
+  Layout --> Auth
+  Sess --> Client[api/client.ts · apiGet / apiPost]
+  Auth --> Client
+  Client -->|/api/auth/*, cookie httpOnly| Api[apps/api · plugin auth]
+  Client --> QC[query-client · 401 central]
+  QC --> Sess
+  Pages --> Ret[safeReturnPath]
+  Pages --> Err[auth-errors · fr.ts]
+  Shared[packages/shared · schémas Zod] --> Pages
+  Shared --> Client
+  Api --> DB[(PostgreSQL)]</pre></section>
+
+<section><h2>Flux</h2><pre class="mermaid">sequenceDiagram
+  actor U as Utilisatrice
+  participant G as RequireAuth
+  participant Q as Requête session
+  participant P as LoginPage
+  participant A as API /auth
+  U->>G: ouvre /mois
+  G->>Q: get-session
+  Q->>A: GET /auth/get-session
+  A-->>Q: null
+  G-->>U: Navigate /connexion?retour=/mois
+  U->>P: e-mail + mot de passe
+  P->>P: validation Zod locale
+  P->>A: POST /auth/sign-in/email
+  A-->>P: user + cookie httpOnly
+  P->>Q: purge du cache puis setQueryData session = user
+  P-->>U: safeReturnPath(retour) = /mois
+  Note over U,A: Déconnexion : POST sign-out, clear du cache, session = null, /connexion
+  Note over Q,A: 401 sur un appel : session = null, purge, redirection</pre></section>
+
+<section><h2>Données</h2>
+<p>Aucun changement de schéma de base. Seuls des schémas Zod de réponse sont ajoutés à <code>@numee/shared</code> (<code>sessionResponseSchema</code>, <code>signOutResponseSchema</code>). Aucune donnée d'auth dans <code>localStorage</code> ni <code>sessionStorage</code> : la session vit dans le cookie httpOnly.</p></section>
+
+<section><h2>⚠️ Points critiques</h2><ul>
+<li><strong>Anti-redirection ouverte</strong> : <code>safeReturnPath</code> refuse <code>//evil.com</code>, <code>/\evil.com</code>, schémas, caractères de contrôle, <code>%2f%2f</code>, et renvoie à l'accueil ; correctif ajouté pour une cible devenue protocole-relative.</li>
+<li><strong>Isolation multi-comptes</strong> : le cache est purgé à la connexion, à l'inscription, à la déconnexion et quand <code>user.id</code> change dans la session. Un refetch du même utilisateur conserve le cache.</li>
+<li><strong>401 central</strong> : un 401 métier met la session à null et redirige ; un 401 de <code>/auth/*</code> ne boucle pas ; un sign-out 401 compte comme succès.</li>
+<li><strong>Erreur réseau ou 5xx</strong> sur la session : message avec « Réessayer », jamais de redirection (erreur différente de non connectée).</li>
+<li><strong>Palette du token d'erreur à confirmer</strong> (label <code>a-confirmer</code>) : la prune prévue n'était qu'à 43° du rouge de charge (seuil 60°), d'où le violet (94° du rouge, 124° de l'ambre, 158° du vert). Contrastes calculés : 8,03:1 sur error-bg, 9,90:1 sur surface, 8,94:1 sur canvas. Remplaçable dans <code>tokens.css</code> seul.</li>
+<li><strong>Limite connue</strong> : une mutation métier de A répondant 401 après la connexion de B réécrirait la session de B à null. Il faudra une génération de session à la première mutation métier (note de l'ADR 0008).</li>
+<li>Choix par défaut à confirmer : message 422 générique, pas de confirmation de mot de passe, pas de mot de passe oublié (hors périmètre).</li>
+</ul></section>
+
+<section><h2>Tests</h2><ul>
+<li>Unitaires (résultats de l'étape 7, stables) : tools 100, shared 26, domain 2, db 16, api 51, web 433.</li>
+<li>Intégration : db 37, api 82.</li>
+<li>E2E Playwright : non applicable ici, renvoyé à numee-rgv.10.</li>
+<li>Vérifié en réel : Chromium headless avec <code>pnpm dev</code>, puis <code>deploy:local</code> (code de sortie 0).</li>
+<li>Garde-fous : audit axe des pages d'auth, contraste et distance de teinte du token d'erreur, scan couleurs en dur étendu à <code>components/ui</code>, <code>pages/auth</code> et <code>UserMenu</code>. <code>check</code> OK. Aucun test désactivé.</li>
+</ul></section>
+
+<section><h2>Décisions</h2><ul>
+<li><a href="../../adr/0008-ui-auth-web.md">ADR 0008</a> : client d'auth maison sans <code>better-auth/react</code>, session en requête TanStack, gardes en éléments de route, <code>?retour=</code> validé, mapping erreurs vers <code>fr.ts</code>, validation locale par code d'issue Zod, token d'erreur violet.</li>
+<li>S'appuie sur <a href="../../adr/0007-auth-better-auth.md">ADR 0007</a> (API d'auth) et <a href="../../adr/0006-front-tailwind-tokens-i18n-a11y.md">ADR 0006</a> (tokens, textes, a11y).</li>
+<li>Statut de l'ADR 0008 : proposé.</li>
+</ul></section>
+
+<section><h2>Et ensuite</h2><ul>
+<li>numee-rgv.10 : E2E Playwright, dont le scénario connexion et déconnexion.</li>
+<li>numee-rgv.11 : documentation vivante du Socle et index docs.</li>
+<li>Débloque les schémas numee-n0x.1, numee-xt2.1, numee-1n7.1 et les réglages numee-1n7.6.</li>
+<li>À prévoir : génération de session à la première mutation métier ; confirmation de la palette d'erreur avec la maquette.</li>
+</ul></section>
+<nav id="n"></nav>
+<script type="module">
+import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});
+const s=[...document.querySelectorAll('section')];let i=0;
+const go=k=>{i=Math.max(0,Math.min(s.length-1,k));s.forEach((e,j)=>e.classList.toggle('on',j===i));n.textContent=`${i+1} / ${s.length} · ← →`};
+addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key))go(i+1);if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);if(e.key==='Home')go(0);if(e.key==='End')go(s.length-1)});go(0);
+</script></body></html>

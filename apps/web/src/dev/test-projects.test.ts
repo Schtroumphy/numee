@@ -14,9 +14,11 @@ function globToRegExp(glob: string): RegExp {
   const source = glob
     .replace(/[.+^$()|[\]\\]/g, '\\$&')
     .replace(/\{([^}]+)\}/g, (_m, alts: string) => `(?:${alts.split(',').join('|')})`)
-    .replace(/\*\*\//g, '(?:.*/)?')
-    .replace(/\*\*/g, '.*')
-    .replace(/\*/g, '[^/]*');
+    .replace(/\*\*\//g, '<<GLOBSTAR_SLASH>>')
+    .replace(/\*\*/g, '<<GLOBSTAR>>')
+    .replace(/\*/g, '[^/]*')
+    .replace(/<<GLOBSTAR_SLASH>>/g, '(?:.*/)?')
+    .replace(/<<GLOBSTAR>>/g, '.*');
   return new RegExp(`^${source}$`);
 }
 

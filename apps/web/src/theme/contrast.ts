@@ -42,3 +42,23 @@ export function contrastRatio(foreground: string, background: string): number {
   const [light, dark] = a >= b ? [a, b] : [b, a];
   return (light + 0.05) / (dark + 0.05);
 }
+
+/** Teinte HSL en degrés [0, 360[ d'une couleur hexadécimale (0 pour un gris). */
+export function hueDegrees(hex: string): number {
+  const { r, g, b } = parseHex(hex);
+  const [rn, gn, bn] = [r / 255, g / 255, b / 255] as const;
+  const max = Math.max(rn, gn, bn);
+  const delta = max - Math.min(rn, gn, bn);
+  if (delta === 0) return 0;
+  let hue: number;
+  if (max === rn) hue = ((gn - bn) / delta) % 6;
+  else if (max === gn) hue = (bn - rn) / delta + 2;
+  else hue = (rn - gn) / delta + 4;
+  return (hue * 60 + 360) % 360;
+}
+
+/** Écart angulaire minimal entre deux teintes, en degrés [0, 180]. */
+export function hueDistance(hexA: string, hexB: string): number {
+  const diff = Math.abs(hueDegrees(hexA) - hueDegrees(hexB));
+  return Math.min(diff, 360 - diff);
+}

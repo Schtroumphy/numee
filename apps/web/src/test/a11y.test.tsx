@@ -1,11 +1,8 @@
 import { cleanup, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { auditA11y, formatViolations } from './axe';
-import { mockHealthFetch, renderApp } from './render';
+import { renderApp } from './render';
 
-beforeEach(() => {
-  mockHealthFetch();
-});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

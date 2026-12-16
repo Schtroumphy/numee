@@ -7,3 +7,10 @@ export function useDocumentTitle(pageTitle: string): void {
     document.title = `${pageTitle} · ${t('app.name')}`;
   }, [pageTitle]);
 }
+
+/** Titre de l'onglet déjà complet (texte centralisé « <page> · Numee »). */
+export function useFullDocumentTitle(title: string): void {
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+}
