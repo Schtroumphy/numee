@@ -29,6 +29,7 @@ beforeAll(async () => {
   ctx = await createTestContext();
 });
 afterAll(async () => {
+  await resetData(ctx.pool);
   await ctx.close();
 });
 beforeEach(async () => {

@@ -12,8 +12,9 @@ import {
 
 let pool: pg.Pool;
 
-beforeAll(() => {
+beforeAll(async () => {
   pool = createTestPool();
+  await cleanData(pool);
 });
 afterEach(async () => {
   await cleanData(pool);
