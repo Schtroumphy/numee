@@ -1,10 +1,10 @@
-import { DEFAULT_USER_SETTINGS } from '@numee/domain';
-import { sql } from 'drizzle-orm';
+import { DEFAULT_LIFE_DOMAINS, DEFAULT_USER_SETTINGS } from '@numee/domain';
+import { eq, sql } from 'drizzle-orm';
 import { createDb } from './client.js';
 import { readDatabaseUrl } from './env.js';
 import { DatabaseConfigError, MESSAGES } from './errors.js';
 import { isMain, runCli } from './run.js';
-import { userSettings, users } from './schema/index.js';
+import { lifeDomains, userSettings, users } from './schema/index.js';
 
 export const DEMO_EMAIL = 'demo@numee.local';
 
@@ -16,7 +16,7 @@ export function isProductionEnv(nodeEnv: string | undefined): boolean {
 
 /**
  * Seed de démo, idempotent. À étendre par chaque epic quand ses tables existent :
- * - domaines par défaut (PRD §3) ;
+ * - domaines par défaut (PRD §3) : fait ;
  * - mois exemple.
  * Le compte de démo n'a pas d'identifiants : le mot de passe sera posé par la tâche d'auth.
  */
@@ -54,6 +54,21 @@ export async function runSeed(
           loadPoints: { ...DEFAULT_USER_SETTINGS.loadPoints },
         })
         .onConflictDoNothing();
+      const existing = await tx
+        .select({ id: lifeDomains.id })
+        .from(lifeDomains)
+        .where(eq(lifeDomains.userId, demo.id))
+        .limit(1);
+      if (existing.length === 0) {
+        await tx.insert(lifeDomains).values(
+          DEFAULT_LIFE_DOMAINS.map((domain, position) => ({
+            userId: demo.id,
+            name: domain.name,
+            emoji: domain.emoji,
+            position,
+          })),
+        );
+      }
     });
   } finally {
     await close();
