@@ -36,6 +36,8 @@ export function registerMeSettingsRoutes(
     },
   );
 
+  // La ligne user_settings est créée à l'inscription (rgv.6) : GET/PATCH répondent 404 sans ligne.
+  // DELETE reste exposée (CA6 : 404 après suppression) ; voir ADR 0005 §11.
   app.delete('/me/settings', { preValidation: requireUser }, async (request, reply) => {
     const deleted = await reposOf(request).userSettings.delete();
     if (!deleted) throw new NotFoundError();

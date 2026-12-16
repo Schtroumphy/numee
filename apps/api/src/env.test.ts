@@ -30,4 +30,15 @@ describe("environnement de l'API", () => {
   it('API_PORT invalide : refus', () => {
     expect(() => parseEnv({ DATABASE_URL: URL_OK, API_PORT: 'abc' })).toThrow();
   });
+
+  it('LOG_LEVEL : défaut info, valeur valide acceptée', () => {
+    expect(parseEnv({ DATABASE_URL: URL_OK }).LOG_LEVEL).toBe('info');
+    expect(parseEnv({ DATABASE_URL: URL_OK, LOG_LEVEL: 'debug' }).LOG_LEVEL).toBe('debug');
+  });
+
+  it('LOG_LEVEL invalide : message français', () => {
+    expect(() => parseEnv({ DATABASE_URL: URL_OK, LOG_LEVEL: 'bavard' })).toThrow(
+      'LOG_LEVEL doit être',
+    );
+  });
 });

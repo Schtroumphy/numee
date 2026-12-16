@@ -5,7 +5,7 @@ import { parseEnv } from './env.js';
 async function main(): Promise<void> {
   const env = parseEnv();
   const { db, close } = createDb(env.DATABASE_URL);
-  const app = await buildApp({ db });
+  const app = await buildApp({ db, logger: { level: env.LOG_LEVEL } });
 
   let stopping = false;
   const stop = async (signal: string): Promise<void> => {

@@ -92,7 +92,25 @@ describe('validation 400 en français', () => {
       url: '/me/settings',
       payload: { timezone: 123 },
     });
-    expect([400, 401]).toContain(res.statusCode);
+    expect(res.statusCode).toBe(401);
+    expect((await rowsOf(alice.id))[0]?.timezone).toBe('Europe/Paris');
+  });
+});
+
+describe('bornes de validation (CA3)', () => {
+  it.each([
+    ['loadThreshold', { loadThreshold: 40000 }],
+    ['timezone', { timezone: 'Pas/UnFuseau' }],
+    ['loadPoints', { loadPoints: { appointment: 9, outing: 1, todo: 1, sport: 1 } }],
+  ])('CA3 · %s hors bornes : 400, champ cité, aucune écriture', async (field, payload) => {
+    const res = await ctx.app.inject({
+      method: 'PATCH',
+      url: '/me/settings',
+      headers: as(alice),
+      payload,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(JSON.stringify(jsonOf(res).details)).toContain(field);
     expect((await rowsOf(alice.id))[0]?.timezone).toBe('Europe/Paris');
   });
 });
@@ -116,8 +134,8 @@ describe('user_id forgé (CA5)', () => {
         url: `/me/settings?${q}`,
         headers: as(alice),
       });
-      expect([200, 400]).toContain(res.statusCode);
-      if (res.statusCode === 200) expect(jsonOf(res).timezone).toBe('Europe/Paris');
+      expect(res.statusCode).toBe(200);
+      expect(jsonOf(res).timezone).toBe('Europe/Paris');
       expect(res.body).not.toContain('America/Montreal');
     }
   });
@@ -141,7 +159,7 @@ describe('user_id forgé (CA5)', () => {
   it("CA5 · paramètres d'URL d'autrui : aucune route ne désigne un autre utilisateur", async () => {
     for (const url of [`/users/${bob.id}/settings`, `/me/settings/${bob.id}`]) {
       const res = await ctx.app.inject({ method: 'GET', url, headers: as(alice) });
-      expect([400, 404]).toContain(res.statusCode);
+      expect(res.statusCode).toBe(404);
       expect(res.body).not.toContain('America/Montreal');
     }
   });
@@ -172,7 +190,7 @@ describe('isolation HTTP entre deux utilisateurs (CA6)', () => {
 
   it("CA6 · la suppression d'Alice n'affecte pas Bob ; une 2e suppression est « introuvable » (404)", async () => {
     const del = await ctx.app.inject({ method: 'DELETE', url: '/me/settings', headers: as(alice) });
-    expect([200, 204]).toContain(del.statusCode);
+    expect(del.statusCode).toBe(204);
     expect(await rowsOf(alice.id)).toHaveLength(0);
     expect(await rowsOf(bob.id)).toHaveLength(1);
 
@@ -213,7 +231,7 @@ describe('500 générique (CA8)', () => {
     expect(logged).toMatch(/pool|end|Cannot use/i); // l'erreur réelle est côté serveur
   });
 
-  it("CA8 · les en-têtes d'authentification ne sont pas journalisés", async () => {
+  it("CA8 · les en-têtes d'authentification ne sont pas journalisés (le sérialiseur de requête de Fastify ne les inclut pas)", async () => {
     await ctx.app.inject({
       method: 'GET',
       url: '/me/settings',

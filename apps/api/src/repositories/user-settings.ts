@@ -19,17 +19,19 @@ function editableValues(values: UpdateUserSettingsInput): Partial<UpdateUserSett
  * n'accepte d'identifiant d'utilisateur, toute requête est filtrée par `user_id` (ADR 0005 §4).
  */
 export function createUserSettingsRepository(db: Database, userId: string) {
+  async function get(): Promise<UserSettings | null> {
+    const [row] = await db.select().from(userSettings).where(eq(userSettings.userId, userId));
+    return row ?? null;
+  }
+
   return {
     /** Réglages de l'utilisateur courant, ou `null` s'il n'en a pas. */
-    async get(): Promise<UserSettings | null> {
-      const [row] = await db.select().from(userSettings).where(eq(userSettings.userId, userId));
-      return row ?? null;
-    },
+    get,
 
     /** Modifie les réglages existants ; `null` si l'utilisateur courant n'en a pas. */
     async update(patch: UpdateUserSettingsInput): Promise<UserSettings | null> {
       const values = editableValues(patch);
-      if (Object.keys(values).length === 0) return this.get();
+      if (Object.keys(values).length === 0) return get();
       const [row] = await db
         .update(userSettings)
         .set(values)

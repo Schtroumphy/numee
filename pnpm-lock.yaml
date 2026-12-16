@@ -227,9 +227,6 @@ importers:
       '@numee/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@numee/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
       '@numee/shared':
         specifier: workspace:*
         version: link:../../packages/shared

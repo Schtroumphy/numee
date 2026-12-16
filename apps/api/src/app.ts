@@ -14,21 +14,10 @@ export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
 }
 
-const REDACTED_PATHS = ['req.headers.authorization', 'req.headers.cookie'];
-
-type LoggerConfig = Exclude<FastifyServerOptions['logger'], undefined>;
-
-function loggerOptions(logger: BuildAppOptions['logger']): LoggerConfig {
-  if (logger === undefined)
-    return { level: process.env['LOG_LEVEL'] ?? 'info', redact: REDACTED_PATHS };
-  if (typeof logger === 'object') return { ...logger, redact: REDACTED_PATHS };
-  return logger;
-}
-
 /** Construit l'application Fastify (sans écouter) : testable via `app.inject`. */
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
   const { db, resolveSession = noSession } = options;
-  const app = Fastify({ logger: loggerOptions(options.logger) });
+  const app = Fastify({ logger: options.logger ?? { level: 'info' } });
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
