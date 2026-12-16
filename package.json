@@ -21,7 +21,12 @@
     "format:fix": "prettier --write .",
     "test:commitlint": "vitest run tools/commitlint",
     "check": "pnpm typecheck && pnpm lint && pnpm format && pnpm test:tools",
-    "test:tools": "vitest run tools"
+    "test:tools": "vitest run tools",
+    "db:generate": "pnpm --filter @numee/db db:generate",
+    "db:migrate": "pnpm --filter @numee/db db:migrate",
+    "db:seed": "pnpm --filter @numee/db db:seed",
+    "test": "pnpm test:tools && pnpm --filter \"./packages/*\" --if-present test",
+    "test:int": "pnpm --filter @numee/db test:int"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
