@@ -7,6 +7,7 @@ import {
   buildResetSql,
   buildWebEnv,
   decideBrowser,
+  describeProbeFailure,
   decidePorts,
   parseBrowserDryRun,
   resolveE2eConfig,
@@ -194,5 +195,21 @@ describe('navigateur Chromium (hors ligne)', () => {
     const r = decideBrowser(parsed);
     expect(r.outcome).toBe('failed');
     expect(r.message).toContain('pnpm e2e:install');
+  });
+});
+
+describe('describeProbeFailure (cause réelle de la sonde navigateur)', () => {
+  it('succès : aucune cause', () => {
+    expect(describeProbeFailure({ status: 0 })).toBeNull();
+  });
+  it('pnpm absent', () => {
+    const error = Object.assign(new Error('spawn pnpm ENOENT'), { code: 'ENOENT' });
+    expect(describeProbeFailure({ error, status: null })).toMatch(/pnpm est introuvable/);
+  });
+  it('code non nul : dépendances non installées, avec le détail', () => {
+    const msg = describeProbeFailure({ status: 1, stderr: 'ERR_PNPM_RECURSIVE_EXEC\nboom\n' });
+    expect(msg).toMatch(/pnpm install/);
+    expect(msg).toMatch(/boom/);
+    expect(msg).not.toMatch(/n'est pas installé/);
   });
 });

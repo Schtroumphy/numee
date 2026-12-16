@@ -305,6 +305,25 @@ export function decideBrowser({ locations, missing }) {
 }
 
 /**
+ * Cause réelle d'un échec de la sonde `playwright install --dry-run` (pnpm absent, dépendances
+ * non installées…), ou `null` si la sonde a réussi.
+ * @param {{ error?: Error & { code?: string }, status: number | null, stderr?: string }} probe
+ * @returns {string | null}
+ */
+export function describeProbeFailure({ error, status, stderr = '' }) {
+  if (error) {
+    return error.code === 'ENOENT'
+      ? 'pnpm est introuvable dans le PATH : installez pnpm (corepack enable).'
+      : `Impossible de lancer la vérification du navigateur : ${error.message}`;
+  }
+  if (status !== 0) {
+    const detail = stderr.trim().split(/\r?\n/).slice(-3).join(' ');
+    return `La vérification du navigateur a échoué (code ${status ?? 'inconnu'}) : dépendances non installées ? Lancez « pnpm install ».${detail ? ` Détail : ${detail}` : ''}`;
+  }
+  return null;
+}
+
+/**
  * Décide si la pile est prête d'après les codes HTTP de `/health` (API) et `/api/health` (via le web).
  * @param {{ api: number | null, web: number | null }} status code HTTP, `null` si injoignable
  * @returns {{ ready: boolean, message?: string }}
