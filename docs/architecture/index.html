@@ -93,5 +93,22 @@ flowchart LR
   Px -->|prod : nginx, retire /api| Api
   Guard[tests : contraste, couleurs en dur, axe] -.protège.-> Tokens
 </pre>
+<h2>Authentification (numee-rgv.6)</h2>
+<p>Better Auth 1.7 sur Drizzle, monté dans Fastify par un plugin <code>/auth/*</code> (liste blanche : sign-up/email, sign-in/email, sign-out, get-session). Mots de passe en argon2id, sessions en base (30 jours), cookie httpOnly SameSite=Lax (<code>Secure</code> si <code>BETTER_AUTH_URL</code> est en https). Tables <code>session</code>, <code>account</code>, <code>verification</code> en plus de <code>users</code>. <code>createSessionResolver</code> remplace le résolveur par défaut. nginx pose <code>X-Real-IP</code> ; l'API ne le croit que si le pair TCP figure dans <code>AUTH_TRUSTED_PROXIES</code> (boucle locale par défaut ; en compose, nginx <code>172.28.0.10</code>). Limitation de débit 5 / 60 s par IP sur sign-in et sign-up. Voir <a href="../adr/0007-auth-better-auth.md">ADR 0007</a> et <a href="../increments/numee-rgv.6-auth-better-auth/index.html">l'incrément</a>.</p>
+<pre class="mermaid">
+flowchart LR
+  Nav[Navigateur] -->|/api/auth/*, cookie httpOnly| Ng[nginx : retire /api, X-Real-IP = IP client]
+  Ng --> Plug[Fastify : plugin /auth, liste blanche]
+  Plug --> Ip{Pair TCP dans AUTH_TRUSTED_PROXIES ?}
+  Ip -->|oui| Rip[IP = X-Real-IP]
+  Ip -->|non| Pip[IP = pair TCP]
+  Plug --> BA[Better Auth + adaptateur Drizzle]
+  BA --> Ar[argon2id]
+  BA --> DB[(users, session, account, verification)]
+  BA --> Set[hook : user_settings]
+  Set --> DB
+  Res[createSessionResolver] -->|getSession| BA
+  Res --> Prot[routes protégées /me/*]
+</pre>
 <script type="module">import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});</script>
 </body></html>

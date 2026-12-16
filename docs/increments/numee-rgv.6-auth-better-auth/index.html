@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>numee-rgv.6 — Authentification Better Auth</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:18px/1.5 system-ui;background:#faf6ee;color:#4a443d}
+section{display:none;min-height:100vh;box-sizing:border-box;padding:3rem 4rem}
+section.on{display:block}h1,h2{color:#5f7f5a}.card{background:#fff;border-radius:12px;padding:1rem 1.5rem}
+nav{position:fixed;bottom:1rem;right:1.5rem;font-size:.85rem;color:#8a8278}
+li{margin:.3rem 0}code{background:#efe9dc;padding:0 .25em;border-radius:4px}
+.warn li{font-size:.92em}
+</style></head><body>
+<section class="on"><h1>numee-rgv.6 · Authentification Better Auth</h1>
+<p>2026-12-16 · branche <code>feature/numee-rgv.6-auth-better-auth</code> · <a href="../../specs/numee-rgv.6.md">spec</a> · <a href="../../adr/0007-auth-better-auth.md">ADR 0007</a></p>
+<p>Epic 0 · Socle P0 · US-X3. Inscription, connexion et déconnexion par e-mail et mot de passe (argon2id), sessions en base, cookie httpOnly.</p></section>
+
+<section><h2>Le besoin</h2>
+<p>« En tant qu'utilisatrice, je veux créer un compte, me connecter et me déconnecter, afin que mes données soient privées et protégées de celles des autres. »</p>
+<ul>
+<li>CA1 : l'inscription crée le compte et pose le cookie, sans mot de passe ni empreinte dans la réponse.</li>
+<li>CA2 : une ligne <code>user_settings</code> existe après l'inscription ; si sa création échoue, aucun compte ne subsiste.</li>
+<li>CA3 : le mot de passe n'est stocké qu'haché en argon2.</li>
+<li>CA4 : la connexion enregistre une session en base et pose un cookie httpOnly, SameSite=Lax.</li>
+<li>CA5 : mauvais mot de passe et e-mail inconnu donnent le même 401.</li>
+<li>CA6 : un e-mail déjà inscrit reçoit un message générique ; entrée invalide : 400.</li>
+<li>CA7 : après déconnexion, le cookie rejoué donne 401 ; sans session valide, toute route protégée donne 401.</li>
+<li>CA8 : isolation entre deux utilisatrices avec de vraies sessions.</li>
+</ul></section>
+
+<section><h2>Ce qui a changé</h2><div class="card">
+<p><b>Avant</b> (rgv.5) : <code>resolveSession</code> par défaut renvoyait toujours « non authentifié » ; aucune route protégée n'était atteignable.</p>
+<p><b>Après</b> : l'API monte Better Auth sous <code>/auth</code> (donc <code>/api/auth/*</code> côté navigateur). Seules 4 routes sont exposées : <code>POST sign-up/email</code>, <code>POST sign-in/email</code>, <code>POST sign-out</code>, <code>GET get-session</code> ; le reste répond 404. <code>resolveSession</code> lit la session réelle. nginx pose <code>X-Real-IP</code> pour la limitation de débit (5 requêtes / 60 s par IP sur sign-in et sign-up, 429 sinon).</p>
+<p>Aucun écran : l'interface relève de numee-rgv.9. Le jeu de données de démo reste sans identifiants.</p></div></section>
+
+<section><h2>Architecture</h2><pre class="mermaid">flowchart LR
+  Nav[Navigateur] -->|/api/auth/*, cookie| Ng[nginx : retire /api, pose X-Real-IP]
+  Ng --> Fa[Fastify : registerAuthRoutes]
+  Fa --> Zod[packages/shared : signUpSchema, signInSchema]
+  Fa --> Ip[client-ip : IP du pair, proxys de confiance]
+  Fa --> BA[Better Auth : adaptateur Drizzle]
+  BA --> Ar[password.ts : argon2id]
+  BA --> Hook[hook user_settings]
+  Fa --> Res[createSessionResolver]
+  Res --> Prot[routes /me/* via createRequireUser]
+  BA --> DB[(PostgreSQL : users, session, account, verification)]
+  Hook --> DB
+  Prot --> DB</pre></section>
+
+<section><h2>Flux</h2><pre class="mermaid">sequenceDiagram
+  participant N as Navigateur
+  participant X as nginx
+  participant A as API Fastify
+  participant B as Better Auth
+  participant D as PostgreSQL
+  N->>X: POST /api/auth/sign-up/email
+  X->>A: POST /auth/sign-up/email (X-Real-IP = IP du client)
+  A->>A: IP : X-Real-IP cru si le pair TCP est un proxy de confiance
+  A->>A: validation Zod du corps (400 sinon)
+  A->>B: Request Web reconstruite
+  B->>D: users + account (hash argon2id) + session
+  B->>D: hook après transaction : user_settings
+  B-->>A: Response + Set-Cookie
+  A-->>N: 200 {user:{id,email,name}}, cookie httpOnly SameSite=Lax
+  N->>X: GET /api/me/settings (cookie)
+  X->>A: GET /me/settings
+  A->>B: getSession(headers)
+  B->>D: session valide ?
+  A-->>N: 200 ou 401</pre></section>
+
+<section><h2>Données</h2><pre class="mermaid">erDiagram
+  USERS ||--o{ SESSION : ouvre
+  USERS ||--o{ ACCOUNT : possede
+  USERS ||--|| USER_SETTINGS : possede
+  SESSION {
+    uuid id PK
+    uuid user_id FK "non nul, indexé, cascade"
+    text token "unique"
+    timestamptz expires_at
+    text ip_address
+    text user_agent
+  }
+  ACCOUNT {
+    uuid id PK
+    uuid user_id FK "non nul, indexé, cascade"
+    text account_id
+    text provider_id "unique avec account_id"
+    text password "argon2id"
+  }
+  VERIFICATION {
+    uuid id PK
+    text identifier "indexé"
+    text value
+    timestamptz expires_at
+  }</pre>
+<p>Migrations <code>0002</code> (tables) et <code>0003</code> (triggers <code>updated_at</code>). <code>verification</code> n'a pas de <code>user_id</code> (exception documentée, ADR 0007 §7) ; elle n'est liée à aucun compte dans le schéma.</p></section>
+
+<section class="warn"><h2>⚠️ Points critiques</h2>
+<p>Limites acceptées, label <code>a-confirmer</code> (ADR 0007 §14 et §17).</p>
+<ul>
+<li><b>Énumération d'e-mails</b> : inscription ouverte sans vérification, 200 + cookie pour un e-mail libre, 422 pour un e-mail pris. Freinée par la limitation de débit par IP ; une vraie parade exige la vérification d'e-mail (hors PRD v1).</li>
+<li><b>user_settings non transactionnel</b> : Better Auth exécute le hook après la transaction ; compensation par suppression de l'utilisateur. Si elle échoue ou si le processus s'arrête, un compte peut rester sans réglages (404 sur <code>/me/settings</code>, non rattrapable par upsert). Suivi : bead <code>numee-w83</code>.</li>
+<li><b>Cookie non rafraîchi</b> sur les routes protégées : la session l'est en base (<code>updateAge</code>), pas le <code>Set-Cookie</code>.</li>
+<li><b>Garde de secret limitée à <code>NODE_ENV=production</code></b> : les valeurs <code>change-me-*</code> ne sont refusées qu'en production ; <code>deploy:local</code> refuse le secret factice avant le build.</li>
+<li><b>Redaction de logs cosmétique</b> : <code>redact</code> pino sur cookie, set-cookie, authorization ; le corps n'est pas journalisé par défaut.</li>
+<li><b>Loopback hôte de confiance sous <code>pnpm dev</code></b> : un processus local peut forger <code>X-Real-IP</code> (aucun avantage pour un attaquant distant). En compose, seul nginx (<code>172.28.0.10</code>) est cru.</li>
+<li>Limitation de débit en mémoire : réinitialisée au redémarrage, non partagée entre instances. Pas de réinitialisation de mot de passe ni de vérification d'e-mail en v1.</li>
+</ul></section>
+
+<section><h2>Tests</h2><ul>
+<li>Unitaires : tools 100, shared 26, domain 2, db 16, api 51, web 186.</li>
+<li>Intégration (Postgres Docker) : db 37, api 82 (inscription, connexion, déconnexion, isolation, rollback du hook, limitation de débit, liste blanche).</li>
+<li>Vérifié en réel via nginx : inscription, connexion, déconnexion, cookie HttpOnly SameSite=Lax, origine étrangère 403, X-Real-IP écrasé, 429.</li>
+<li>E2E : non applicable, aucune interface avant rgv.9.</li>
+<li>Auto-revue validée en 2 passes ; contrôle global OK.</li></ul></section>
+
+<section><h2>Décisions</h2><ul>
+<li><a href="../../adr/0007-auth-better-auth.md">ADR 0007</a> : Better Auth 1.7 sur Drizzle, argon2id via <code>@node-rs/argon2</code>, montage Fastify par handler Web, compensation du hook <code>user_settings</code>, liste blanche <code>/auth</code>, IP de confiance, limitation de débit.</li>
+<li>S'appuie sur <a href="../../adr/0004-socle-donnees-uuid-v7-users-updated-at.md">ADR 0004</a> (<code>users</code> = table Better Auth) et <a href="../../adr/0005-api-fastify-session-et-repositories.md">ADR 0005</a> (résolveur injectable).</li></ul></section>
+
+<section><h2>Et ensuite</h2><ul>
+<li><b>numee-rgv.9</b> : UI d'authentification (inscription, connexion, déconnexion, routes protégées), débloquée par cette tâche.</li>
+<li><b>numee-w83</b> : création atomique des <code>user_settings</code> à l'inscription (bug découvert, P2).</li>
+<li>À confirmer avec Prysca : inscription ouverte, e-mail non vérifié, durée de session.</li></ul></section>
+<nav id="n"></nav>
+<script type="module">
+import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});
+const s=[...document.querySelectorAll('section')];let i=0;
+const go=k=>{i=Math.max(0,Math.min(s.length-1,k));s.forEach((e,j)=>e.classList.toggle('on',j===i));n.textContent=`${i+1} / ${s.length} · ← →`};
+addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key))go(i+1);if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);if(e.key==='Home')go(0);if(e.key==='End')go(s.length-1)});go(0);
+</script></body></html>
