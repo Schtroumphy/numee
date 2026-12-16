@@ -1,0 +1,148 @@
+import { z } from 'zod';
+
+/**
+ * Bornes de l'année, répétées depuis `@numee/domain` (devDependency de ce paquet) ;
+ * un test de parité garantit l'égalité.
+ */
+export const LIFE_DOMAIN_NAME_MAX = 40;
+export const LIFE_DOMAIN_EMOJI_MAX = 16;
+export const GOAL_TITLE_MAX = 120;
+export const GOAL_DESCRIPTION_MAX = 2000;
+export const GOAL_PROGRESS_MIN = 0;
+export const GOAL_PROGRESS_MAX = 100;
+export const GOAL_YEAR_MIN = 2000;
+export const GOAL_YEAR_MAX = 2100;
+export const GOAL_STATUS_VALUES = ['active', 'archived'] as const;
+
+const yearMessage = `L'année doit être comprise entre ${GOAL_YEAR_MIN} et ${GOAL_YEAR_MAX}.`;
+const progressMessage = `La progression doit être un entier entre ${GOAL_PROGRESS_MIN} et ${GOAL_PROGRESS_MAX}.`;
+
+const domainName = z
+  .string()
+  .trim()
+  .min(1, 'Le nom du domaine est obligatoire.')
+  .max(
+    LIFE_DOMAIN_NAME_MAX,
+    `Le nom du domaine est trop long (${LIFE_DOMAIN_NAME_MAX} caractères maximum).`,
+  );
+
+/** Emoji facultatif : vide ou espaces → `null`. */
+const emoji = z
+  .string()
+  .trim()
+  .max(LIFE_DOMAIN_EMOJI_MAX, "L'emoji est trop long.")
+  .transform((value) => (value === '' ? null : value))
+  .nullable();
+
+const year = z
+  .number({ error: "L'année est obligatoire." })
+  .int(yearMessage)
+  .min(GOAL_YEAR_MIN, yearMessage)
+  .max(GOAL_YEAR_MAX, yearMessage);
+
+const domainId = z.uuid({ error: 'Le domaine est obligatoire.' });
+
+const title = z
+  .string({ error: "Le titre de l'objectif est obligatoire." })
+  .trim()
+  .min(1, "Le titre de l'objectif est obligatoire.")
+  .max(GOAL_TITLE_MAX, `Le titre est trop long (${GOAL_TITLE_MAX} caractères maximum).`);
+
+const description = z
+  .string()
+  .trim()
+  .max(
+    GOAL_DESCRIPTION_MAX,
+    `La description est trop longue (${GOAL_DESCRIPTION_MAX} caractères maximum).`,
+  )
+  .transform((value) => (value === '' ? null : value))
+  .nullable();
+
+const progress = z
+  .number({ error: progressMessage })
+  .int(progressMessage)
+  .min(GOAL_PROGRESS_MIN, progressMessage)
+  .max(GOAL_PROGRESS_MAX, progressMessage);
+
+/** Domaine de vie tel que renvoyé par l'API (sans `user_id`). */
+export const lifeDomainSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  emoji: z.string().nullable(),
+  position: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type LifeDomainOutput = z.infer<typeof lifeDomainSchema>;
+
+/** Création : `userId`, `position`, `id` et tout champ inconnu sont rejetés. */
+export const createLifeDomainSchema = z
+  .object({
+    name: domainName,
+    emoji: emoji.optional(),
+  })
+  .strict();
+
+export type CreateLifeDomainInput = z.infer<typeof createLifeDomainSchema>;
+
+export const updateLifeDomainSchema = z
+  .object({
+    name: domainName,
+    emoji,
+  })
+  .partial()
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'Aucune modification fournie.');
+
+export type UpdateLifeDomainInput = z.infer<typeof updateLifeDomainSchema>;
+
+export const reorderLifeDomainsSchema = z
+  .object({
+    ids: z.array(z.uuid()).min(1),
+  })
+  .strict()
+  .refine((value) => new Set(value.ids).size === value.ids.length, 'Liste de domaines invalide.');
+
+export type ReorderLifeDomainsInput = z.infer<typeof reorderLifeDomainsSchema>;
+
+/** Objectif annuel tel que renvoyé par l'API (sans `user_id`). */
+export const annualGoalSchema = z.object({
+  id: z.string(),
+  year: z.number().int(),
+  domainId: z.string(),
+  title: z.string(),
+  description: z.string().nullable(),
+  progress: z.number().int(),
+  imagePath: z.string().nullable(),
+  status: z.enum(GOAL_STATUS_VALUES),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type AnnualGoalOutput = z.infer<typeof annualGoalSchema>;
+
+/** Création : progression 0, statut `active`, sans image ; ces champs sont refusés en entrée. */
+export const createAnnualGoalSchema = z
+  .object({
+    year,
+    domainId,
+    title,
+    description: description.optional(),
+  })
+  .strict();
+
+export type CreateAnnualGoalInput = z.infer<typeof createAnnualGoalSchema>;
+
+export const updateAnnualGoalSchema = z
+  .object({
+    year,
+    domainId,
+    title,
+    description,
+    progress,
+  })
+  .partial()
+  .strict();
+
+export type UpdateAnnualGoalInput = z.infer<typeof updateAnnualGoalSchema>;
