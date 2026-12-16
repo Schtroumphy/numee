@@ -8,7 +8,7 @@ export function decideMigrations(rootScripts = {}) {
  * apiRunning : le service api est-il lancé ? status : code HTTP de /health, ou null si injoignable.
  */
 export function decideHealth({ apiRunning, status }) {
-  if (!apiRunning || status === 404) return { outcome: 'skipped' };
+  if (!apiRunning) return { outcome: 'skipped' };
   if (status !== null && status >= 200 && status < 300) return { outcome: 'ok' };
   return {
     outcome: 'failed',

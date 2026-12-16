@@ -193,6 +193,12 @@ describe('Scripts pnpm et Makefile', () => {
     expect(read('tools/deploy-local.mjs')).toMatch(/docker-compose\.yml/);
   });
 
+  it('CA6 · deploy-local migre dans la stack et détecte api via stdout', () => {
+    const src = read('tools/deploy-local.mjs');
+    expect(src).toMatch(/'run', '--rm', 'api', 'pnpm', 'db:migrate'/);
+    expect(src).toMatch(/ps\.stdout\.trim\(\) !== ''/);
+  });
+
   it('Makefile · alias minces vers pnpm', () => {
     const mk = read('Makefile');
     expect(mk).toMatch(/^\.PHONY:/m);

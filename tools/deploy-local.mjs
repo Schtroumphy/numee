@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { decideHealth, decideMigrations } from './lib/deploy.mjs';
+import { spawnSync } from 'node:child_process';
 import { requireDocker, run } from './lib/docker.mjs';
 import { ROOT, loadEnv, requireEnvFile } from './lib/env.mjs';
 
@@ -37,17 +38,20 @@ console.log('3/4 Migrations…');
 const rootScripts = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')).scripts ?? {};
 const migrations = decideMigrations(rootScripts);
 if (migrations.run) {
-  code = run('pnpm', ['db:migrate']);
+  // Dans la stack : la base n'est pas publiée avec -f docker-compose.yml.
+  code = run('docker', [...COMPOSE, 'run', '--rm', 'api', 'pnpm', 'db:migrate']);
   if (code !== 0) fail('migrations', code);
 } else {
   console.log('Étape ignorée : migrations non disponibles.');
 }
 
 console.log('4/4 Santé…');
-const apiRunning =
-  run('docker', [...COMPOSE, 'ps', '--status', 'running', '--quiet', 'api'], {
-    stdio: ['ignore', 'pipe', 'inherit'],
-  }) === 0;
+const ps = spawnSync('docker', [...COMPOSE, 'ps', '--status', 'running', '--quiet', 'api'], {
+  cwd: ROOT,
+  encoding: 'utf8',
+  stdio: ['ignore', 'pipe', 'inherit'],
+});
+const apiRunning = ps.status === 0 && ps.stdout.trim() !== '';
 const url = `http://localhost:${env.API_PORT ?? 3000}/health`;
 let status = await healthStatus(url);
 for (let i = 0; apiRunning && (status === null || status >= 500) && i < 30; i++) {
