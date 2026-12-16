@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
-import { DEFAULT_USER_SETTINGS } from '@numee/domain';
+import { DEFAULT_LIFE_DOMAINS, DEFAULT_USER_SETTINGS } from '@numee/domain';
 import {
   cleanData,
   createTestPool,
@@ -52,6 +52,57 @@ describe('seed (CA6)', () => {
     const settings = await q(pool, 'SELECT count(*)::int AS n FROM user_settings');
     expect(users[0]?.n).toBe(1);
     expect(settings[0]?.n).toBe(1);
+  });
+
+  const demoDomains = () =>
+    q(
+      pool,
+      `SELECT d.name, d.emoji, d.position FROM life_domains d JOIN users u ON u.id = d.user_id
+        WHERE u.email = 'demo@numee.local' ORDER BY d.position`,
+    );
+
+  it("CA1 · le seed crée les 6 domaines par défaut du compte de démo, dans l'ordre, sans objectif", async () => {
+    const result = runScript('seed', { DATABASE_URL: testDatabaseUrl() });
+    expect(result.status, result.stderr).toBe(0);
+    const rows = await demoDomains();
+    expect(rows).toHaveLength(6);
+    expect(rows.map((r) => ({ name: r.name, emoji: r.emoji }))).toEqual(
+      DEFAULT_LIFE_DOMAINS.map((d) => ({ name: d.name, emoji: d.emoji })),
+    );
+    expect(rows.map((r) => r.position)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(rows.map((r) => r.name)).toEqual([
+      'Santé',
+      'Voyages',
+      'Carrière',
+      'Finances',
+      'Maison',
+      'Relations',
+    ]);
+    const goals = await q(pool, 'SELECT count(*)::int AS n FROM annual_goals');
+    expect(goals[0]?.n).toBe(0);
+  });
+
+  it('CA1 · relancer le seed ne duplique pas les domaines (toujours 6, mêmes positions)', async () => {
+    const first = runScript('seed', { DATABASE_URL: testDatabaseUrl() });
+    const second = runScript('seed', { DATABASE_URL: testDatabaseUrl() });
+    expect(first.status, first.stderr).toBe(0);
+    expect(second.status, second.stderr).toBe(0);
+    const rows = await demoDomains();
+    expect(rows).toHaveLength(6);
+    expect(rows.map((r) => r.position)).toEqual([0, 1, 2, 3, 4, 5]);
+    const total = await q(pool, 'SELECT count(*)::int AS n FROM life_domains');
+    expect(total[0]?.n).toBe(6);
+  });
+
+  it('CA1 · le seed ne touche pas aux domaines déjà présents du compte de démo', async () => {
+    expect(runScript('seed', { DATABASE_URL: testDatabaseUrl() }).status).toBe(0);
+    await pool.query(
+      "UPDATE life_domains SET name = 'Renommé' WHERE position = 0 AND user_id = (SELECT id FROM users WHERE email = 'demo@numee.local')",
+    );
+    expect(runScript('seed', { DATABASE_URL: testDatabaseUrl() }).status).toBe(0);
+    const rows = await demoDomains();
+    expect(rows).toHaveLength(6);
+    expect(rows[0]?.name).toBe('Renommé');
   });
 
   it("CA6 · refus explicite si NODE_ENV=production, rien n'est écrit", async () => {
