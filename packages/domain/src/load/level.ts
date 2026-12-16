@@ -14,15 +14,37 @@ function assertSafe(...values: number[]): void {
   }
 }
 
+/** Cohérence interne d'une capacité (produite par computeWeekCapacity ; une valeur forgée est une erreur de programmation). */
+function assertCapacity(capacity: WeekCapacity): void {
+  const { threshold, workingDays, availableDays, value } = capacity;
+  if (!Number.isSafeInteger(threshold) || threshold <= 0) {
+    throw new LoadInputError('invalid-threshold', String(threshold));
+  }
+  const expectedValue = availableDays === 0 ? 0 : (threshold * availableDays) / workingDays;
+  if (
+    !Number.isSafeInteger(workingDays) ||
+    !Number.isSafeInteger(availableDays) ||
+    availableDays < 0 ||
+    availableDays > workingDays ||
+    value !== expectedValue
+  ) {
+    throw new LoadInputError(
+      'invalid-capacity',
+      `${threshold}/${workingDays}/${availableDays}/${value}`,
+    );
+  }
+}
+
 /**
  * Niveau par comparaison en ENTIERS (jamais de flottant) :
  * capacité nulle : points === 0 ? 'green' : 'red' ;
  * sinon green ⇔ 100·p·W < 70·T·A ; red ⇔ p·W > T·A ; amber sinon.
  * Bornes : exactement 70 % -> amber ; exactement 100 % -> amber ; au-delà -> red.
- * @throws LoadInputError 'invalid-points' | 'unsafe-arithmetic'
+ * @throws LoadInputError 'invalid-points' | 'invalid-threshold' | 'invalid-capacity' | 'unsafe-arithmetic'
  */
 export function levelFor(points: number, capacity: WeekCapacity): LoadLevel {
   assertPoints(points);
+  assertCapacity(capacity);
   if (capacity.availableDays === 0) return points === 0 ? 'green' : 'red';
   const filled = 100 * points * capacity.workingDays;
   const available = capacity.threshold * capacity.availableDays;
@@ -33,9 +55,10 @@ export function levelFor(points: number, capacity: WeekCapacity): LoadLevel {
   return filled > redAbove ? 'red' : 'amber';
 }
 
-/** points / capacity.value non arrondi, null si capacity.value === 0. @throws 'invalid-points' */
+/** points / capacity.value non arrondi, null si capacity.value === 0. @throws 'invalid-points' | 'invalid-threshold' | 'invalid-capacity' */
 export function fillRatio(points: number, capacity: WeekCapacity): number | null {
   assertPoints(points);
+  assertCapacity(capacity);
   return capacity.value === 0 ? null : points / capacity.value;
 }
 
@@ -50,6 +73,8 @@ export function compareFill(
 ): number {
   assertPoints(a.points);
   assertPoints(b.points);
+  assertCapacity(a.capacity);
+  assertCapacity(b.capacity);
   const aOverflows = a.capacity.availableDays === 0 && a.points > 0;
   const bOverflows = b.capacity.availableDays === 0 && b.points > 0;
   if (aOverflows || bOverflows) return Number(aOverflows) - Number(bOverflows);

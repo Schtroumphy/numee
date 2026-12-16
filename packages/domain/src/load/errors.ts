@@ -7,6 +7,9 @@ export type LoadInputErrorCode =
   | 'invalid-weekday' // workingWeekdays contient autre chose qu'un entier 1..7
   | 'unordered-weeks' // suite de semaines non strictement croissante (doublons inclus)
   | 'duplicate-week' // proposeMove : deux semaines avec le même weekStart
+  | 'invalid-capacity' // WeekCapacity incohérente (jours non entiers, availableDays > workingDays, value fausse)
+  | 'invalid-item' // élément de charge de type ou de nature (kind) inconnu
+  | 'invalid-week-days' // weekDays : dates en doublon ou étalées sur plus de 7 jours
   | 'unsafe-arithmetic'; // un produit entier dépasse Number.MAX_SAFE_INTEGER
 
 /** Entrée invalide du calcul de charge : erreur de programmation, pas un cas métier. */

@@ -200,3 +200,38 @@ describe('compareFill (CA8)', () => {
     }
   });
 });
+
+describe('cohérence de WeekCapacity (levelFor, fillRatio, compareFill)', () => {
+  const bad: [string, WeekCapacity, string][] = [
+    ['seuil nul', { ...CAP_12, threshold: 0 }, 'invalid-threshold'],
+    ['seuil non entier', { ...CAP_12, threshold: 1.5 }, 'invalid-threshold'],
+    ['jours ouvrés non entiers', { ...CAP_12, workingDays: 4.5 }, 'invalid-capacity'],
+    ['jours disponibles non entiers', { ...CAP_12, availableDays: 2.5 }, 'invalid-capacity'],
+    ['jours disponibles négatifs', { ...CAP_12, availableDays: -1 }, 'invalid-capacity'],
+    ['plus de jours disponibles que d’ouvrés', { ...CAP_12, availableDays: 6 }, 'invalid-capacity'],
+    ['valeur incohérente', { ...CAP_12, value: 11 }, 'invalid-capacity'],
+    ['valeur non nulle sans jour disponible', { ...cap(12, 5, 0), value: 3 }, 'invalid-capacity'],
+    ['NaN', { ...CAP_12, workingDays: Number.NaN }, 'invalid-capacity'],
+  ];
+
+  it.each(bad)('levelFor rejette : %s', (_name, capacity, code) => {
+    expect(codeOf(() => levelFor(1, capacity))).toBe(code);
+  });
+
+  it.each(bad)('fillRatio rejette : %s', (_name, capacity, code) => {
+    expect(codeOf(() => fillRatio(1, capacity))).toBe(code);
+  });
+
+  it.each(bad)('compareFill rejette (côté a puis b) : %s', (_name, capacity, code) => {
+    expect(
+      codeOf(() => compareFill({ points: 1, capacity }, { points: 1, capacity: CAP_12 })),
+    ).toBe(code);
+    expect(
+      codeOf(() => compareFill({ points: 1, capacity: CAP_12 }, { points: 1, capacity })),
+    ).toBe(code);
+  });
+
+  it('accepte une capacité sans jour ouvré (0/0, valeur 0)', () => {
+    expect(levelFor(0, cap(12, 0, 0))).toBe('green');
+  });
+});

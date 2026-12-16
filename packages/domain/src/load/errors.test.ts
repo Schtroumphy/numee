@@ -22,6 +22,9 @@ describe('LoadInputError', () => {
       'invalid-weekday',
       'unordered-weeks',
       'duplicate-week',
+      'invalid-capacity',
+      'invalid-item',
+      'invalid-week-days',
       'unsafe-arithmetic',
     ];
     for (const code of codes) {
