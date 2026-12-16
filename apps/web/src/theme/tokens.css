@@ -39,6 +39,7 @@
   --color-fridge-ink: #27465e;
   --color-fridge-bg: #e4f0f8;
   --color-fridge-border: #5a8bad;
+  --fridge-border-style: dashed;
 
   /* Espacement, rayons, typographie */
   --spacing: 0.25rem;

@@ -15,10 +15,29 @@ export default defineConfig(({ mode }) => {
     server: { port: webPort, strictPort: true, proxy: buildProxy(env) },
     preview: { port: webPort, strictPort: true, proxy: buildProxy(env) },
     test: {
-      environment: 'jsdom',
-      setupFiles: ['./src/test/setup.ts'],
       css: true,
-      include: ['src/**/*.test.{ts,tsx}'],
+      projects: [
+        {
+          // Tests qui lisent le disque (tokens, sources, ESLint) : `new URL(..., import.meta.url)`
+          // doit rester l'URL Node (jsdom la remplace par une URL http).
+          extends: true,
+          test: {
+            name: 'node',
+            environment: 'node',
+            include: ['src/theme/**/*.test.ts', 'src/i18n/**/*.test.ts', 'src/dev/**/*.test.ts'],
+          },
+        },
+        {
+          extends: true,
+          test: {
+            name: 'jsdom',
+            environment: 'jsdom',
+            setupFiles: ['./src/test/setup.ts'],
+            include: ['src/**/*.test.{ts,tsx}'],
+            exclude: ['src/theme/**', 'src/i18n/**', 'src/dev/**'],
+          },
+        },
+      ],
     },
   };
 });
