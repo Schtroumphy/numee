@@ -9,7 +9,7 @@ const LINK_IDLE = 'text-ink hover:bg-accent-soft';
 
 export function Sidebar() {
   return (
-    <div className="flex w-(--sidebar-width) shrink-0 flex-col justify-between border-r border-border bg-surface p-4">
+    <div className="sticky top-0 flex h-screen w-(--sidebar-width) shrink-0 overflow-y-auto flex-col justify-between border-r border-border bg-surface p-4">
       <nav aria-label={t('nav.label')}>
         <ul className="flex flex-col gap-1">
           {NAV_ROUTES.map((route) => (
