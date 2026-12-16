@@ -24,7 +24,11 @@ export default defineConfig(({ mode }) => {
           test: {
             name: 'node',
             environment: 'node',
-            include: ['src/theme/**/*.test.ts', 'src/i18n/**/*.test.ts', 'src/dev/**/*.test.ts'],
+            include: [
+              'src/theme/**/*.test.{ts,tsx}',
+              'src/i18n/**/*.test.{ts,tsx}',
+              'src/dev/**/*.test.{ts,tsx}',
+            ],
           },
         },
         {
