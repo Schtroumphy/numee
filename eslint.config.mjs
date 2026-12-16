@@ -1,6 +1,27 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
+import globals from 'globals';
+import reactHooks from 'eslint-plugin-react-hooks';
+import react from 'eslint-plugin-react';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
+
+// Copie ESLint des motifs de apps/web/src/theme/color-patterns.ts (sans `/`, contrainte d'esquery).
+// La parité est vérifiée par apps/web/src/theme/eslint-colors.test.ts.
+const COLOR_REGEXES = [
+  String.raw`#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b`,
+  String.raw`\b(rgba?|hsla?|hwb|oklch|oklab|lab|lch|color-mix|color)\(`,
+  String.raw`\b(bg|text|border|ring|fill|stroke|from|to|via|outline|divide|decoration|shadow|caret|placeholder)-(red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d{2,3}\b`,
+  String.raw`\b(bg|text|border|ring|fill|stroke|from|to|via|outline|divide|decoration|shadow|caret|placeholder)-(white|black)\b`,
+];
+const colorMessage =
+  'Couleur en dur interdite : utilisez un token de thème (src/theme/tokens.css).';
+const colorSelectors = COLOR_REGEXES.flatMap((re) => [
+  { selector: `Literal[value=/${re}/]`, message: colorMessage },
+  { selector: `TemplateElement[value.raw=/${re}/]`, message: colorMessage },
+]);
+const literalAttrMessage =
+  'Texte littéral interdit : utilisez les textes centralisés (i18n/fr.ts).';
 
 export default tseslint.config(
   {
@@ -44,6 +65,45 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    // Front : navigateur, hooks React, accessibilité, aucun texte ni couleur en dur (ADR 0006).
+    files: ['apps/web/**/*.{ts,tsx}'],
+    plugins: { react, 'react-hooks': reactHooks, 'jsx-a11y': jsxA11y },
+    languageOptions: { globals: globals.browser },
+    settings: { react: { version: 'detect' } },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      ...jsxA11y.flatConfigs.recommended.rules,
+      'react/jsx-no-literals': 'error',
+      'no-restricted-syntax': [
+        'error',
+        ...colorSelectors,
+        {
+          selector:
+            'JSXAttribute[name.name=/^(aria-label|aria-description|title|alt|placeholder)$/] > Literal',
+          message: literalAttrMessage,
+        },
+      ],
+    },
+  },
+  {
+    // Les tests portent des couleurs en cas positifs du détecteur ; le test de scan les traite.
+    files: ['apps/web/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'JSXAttribute[name.name=/^(aria-label|aria-description|title|alt|placeholder)$/] > Literal',
+          message: literalAttrMessage,
+        },
+      ],
+    },
+  },
+  {
+    files: ['apps/web/vite.config.ts'],
+    languageOptions: { globals: globals.node },
   },
   {
     files: ['tools/**/*.mjs', '*.mjs'],
