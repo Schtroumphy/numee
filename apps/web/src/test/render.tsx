@@ -85,6 +85,10 @@ export function renderApp(path = '/', options: RenderAppOptions = {}) {
   const fetchMock = installFetch ? mockApiFetch(api) : undefined;
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // Session valide pré-chargée : les pages protégées s'affichent sans attendre get-session
+  // (la garde reste exercée ; staleTime évite tout rechargement).
+  const session = api.session === undefined ? TEST_USER : api.session;
+  if (session && !api.sessionReply) client.setQueryData(['session'], { user: session });
   const utils = render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
