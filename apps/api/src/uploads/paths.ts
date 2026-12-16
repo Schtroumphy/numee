@@ -28,8 +28,24 @@ export function isSafeUploadRelativePath(relative: unknown): relative is string 
 }
 
 /**
+ * Vrai si `target` est strictement sous `base` (ni `base` lui-même, ni un dossier frère au préfixe
+ * commun comme `/uploads-evil`). Fonctionne aussi pour la racine `/`. Lexical : aucun lien
+ * symbolique n'est résolu.
+ */
+export function isPathInside(base: string, target: string): boolean {
+  const relation = path.relative(base, target);
+  return (
+    relation !== '' &&
+    relation !== '..' &&
+    !relation.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relation)
+  );
+}
+
+/**
  * Valide `relative` puis le résout sous `root` (chemin absolu, sinon `TypeError`).
- * Les liens symboliques ne sont pas résolus (limite documentée dans le plan xt2.1).
+ * Les liens symboliques ne sont pas résolus (limite connue, ADR 0011 §7) : le dossier n'est jamais
+ * rempli par un client, seul le serveur y écrit des fichiers qu'il nomme lui-même.
  */
 export function resolveUploadPath(root: string, relative: string): string {
   if (!path.isAbsolute(root))
@@ -37,6 +53,6 @@ export function resolveUploadPath(root: string, relative: string): string {
   if (!isSafeUploadRelativePath(relative)) throw new UnsafeUploadPathError();
   const base = path.resolve(root);
   const resolved = path.resolve(base, relative);
-  if (!resolved.startsWith(base + path.sep)) throw new UnsafeUploadPathError();
+  if (!isPathInside(base, resolved)) throw new UnsafeUploadPathError();
   return resolved;
 }

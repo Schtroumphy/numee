@@ -5,6 +5,7 @@ import {
   UPLOAD_PATH_MAX_LENGTH,
   UPLOAD_PATH_PATTERN,
   UnsafeUploadPathError,
+  isPathInside,
   isSafeUploadRelativePath,
   resolveUploadPath,
 } from './paths.js';
@@ -130,5 +131,34 @@ describe('resolveUploadPath', () => {
     for (const value of ACCEPTES) {
       expect(resolveUploadPath(ROOT, value).startsWith(ROOT + path.sep)).toBe(true);
     }
+  });
+});
+
+describe('isPathInside et racine particulière', () => {
+  it('CA8 · la racine / fonctionne (le test startsWith(base + sep) la refusait)', () => {
+    expect(resolveUploadPath(path.parse(process.cwd()).root, 'a.png')).toBe(
+      path.join(path.parse(process.cwd()).root, 'a.png'),
+    );
+  });
+
+  it('CA8 · un dossier frère au préfixe commun est dehors', () => {
+    const base = path.resolve('/uploads');
+    expect(isPathInside(base, path.resolve('/uploads-evil/x.png'))).toBe(false);
+    expect(isPathInside(base, path.resolve('/uploads/x.png'))).toBe(true);
+    expect(isPathInside(base, path.resolve('/uploads/a/b/x.png'))).toBe(true);
+  });
+
+  it('CA8 · la racine elle-même, un parent ou un autre dossier sont dehors', () => {
+    const base = path.resolve('/srv/uploads');
+    expect(isPathInside(base, base)).toBe(false);
+    expect(isPathInside(base, path.resolve('/srv'))).toBe(false);
+    expect(isPathInside(base, path.resolve('/srv/uploads/../x'))).toBe(false);
+    expect(isPathInside(path.resolve('/'), path.resolve('/a'))).toBe(true);
+  });
+
+  it('CA8 · un nom commençant par deux points reste dedans', () => {
+    // Impossible via la grammaire, mais isPathInside ne doit pas confondre `..x` et `..`.
+    const base = path.resolve('/srv/uploads');
+    expect(isPathInside(base, path.join(base, '..x'))).toBe(true);
   });
 });
