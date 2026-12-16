@@ -1,17 +1,9 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { eq } from 'drizzle-orm';
-import {
-  account,
-  generateId,
-  session,
-  userSettings,
-  users,
-  verification,
-  type Database,
-} from '@numee/db';
+import { account, generateId, session, users, verification, type Database } from '@numee/db';
 import { PASSWORD_MAX, PASSWORD_MIN } from '@numee/shared';
 import type { ApiEnv } from '../env.js';
+import { createUserSettingsHook, type AuthLogger } from './user-settings-hook.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 const DAY_S = 24 * 60 * 60;
@@ -28,13 +20,15 @@ export type AuthEnv = Pick<
 export interface CreateAuthOptions {
   db: Database;
   env: AuthEnv;
+  /** Journal des échecs de compensation (défaut : stderr JSON). */
+  logger?: AuthLogger;
 }
 
 /**
  * Fabrique Better Auth (ADR 0007) : Drizzle/Postgres, argon2id, cookie de session httpOnly,
  * contrôle d'origine, limitation de débit sur la connexion et l'inscription.
  */
-export function createAuth({ db, env }: CreateAuthOptions) {
+export function createAuth({ db, env, logger }: CreateAuthOptions) {
   const secure = new URL(env.BETTER_AUTH_URL).protocol === 'https:';
   const limit = { window: env.AUTH_RATE_LIMIT_WINDOW_S, max: env.AUTH_RATE_LIMIT_MAX };
 
@@ -80,16 +74,8 @@ export function createAuth({ db, env }: CreateAuthOptions) {
     databaseHooks: {
       user: {
         create: {
-          // Exécuté après validation de la transaction d'inscription : en cas d'échec, l'utilisateur
-          // est supprimé (cascade : compte, session, réglages) puis l'erreur est relancée.
-          after: async (user) => {
-            try {
-              await db.insert(userSettings).values({ userId: user.id });
-            } catch (error) {
-              await db.delete(users).where(eq(users.id, user.id));
-              throw error;
-            }
-          },
+          // Après validation de la transaction d'inscription ; compensation : ADR 0007 §6.
+          after: createUserSettingsHook(db, logger),
         },
       },
     },
