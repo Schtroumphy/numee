@@ -95,10 +95,23 @@ describe('decideStep (CA2)', () => {
     const r = decideStep({ code: 0, output: 'No test files found', expectsTests: true });
     expect(r.outcome).not.toBe('ok');
   });
-  it('code 0, comptage illisible : succès annoté', () => {
+  it('code 0, comptage illisible : échec explicite (mode strict)', () => {
     const r = decideStep({ code: 0, output: 'bizarre', expectsTests: true });
-    expect(r.outcome).toBe('ok');
-    expect(JSON.stringify(r)).toMatch(/comptage|illisible|non vérifi/i);
+    expect(r.outcome).toBe('failed');
+    expect(r.message).toMatch(/illisible/i);
+  });
+  it.each([
+    ['Playwright : 3 skipped seul', '  3 skipped\n'],
+    ['Vitest : Tests  5 skipped (5)', ' Test Files  1 skipped (1)\n      Tests  5 skipped (5)\n'],
+  ])('code 0, suite entièrement ignorée : échec (%s)', (_name, output) => {
+    expect(countTests(output)).toBe(0);
+    const r = decideStep({ code: 0, output, expectsTests: true });
+    expect(r.outcome).toBe('failed');
+    expect(r.message).toMatch(/Aucun test exécuté/);
+  });
+  it('des tests passés avec des ignorés restent un succès', () => {
+    expect(countTests('  4 passed (2s)\n  2 skipped\n')).toBe(4);
+    expect(countTests('      Tests  3 passed | 2 skipped (5)\n')).toBe(3);
   });
 });
 

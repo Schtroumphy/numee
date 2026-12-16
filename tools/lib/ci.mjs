@@ -115,7 +115,8 @@ export function stripAnsi(text) {
 /**
  * Compte les tests exécutés (réussis + échoués) dans la sortie de Vitest et/ou de Playwright.
  * Les lignes « Tests  N passed » de Vitest sont additionnées (un par paquet) ; pour Playwright,
- * lignes « N passed », « N failed », « N flaky ». « No test files found » / « No tests found » donne 0.
+ * lignes « N passed », « N failed », « N flaky ». Les « N skipped » sont reconnus mais ne comptent pas
+ * (une suite entièrement ignorée donne 0). « No test files found » / « No tests found » donne 0.
  * @param {string} output
  * @returns {number | null} nombre de tests, ou `null` si la sortie est illisible
  */
@@ -126,16 +127,16 @@ export function countTests(output) {
   for (const line of text.split(/\r?\n/)) {
     const vitest = /\bTests\s+((?:\d+\s+\w+(?:\s*\|\s*)?)+)/.exec(line);
     if (vitest) {
-      for (const part of vitest[1].matchAll(/(\d+)\s+(passed|failed)/g)) {
-        total += Number(part[1]);
+      for (const part of vitest[1].matchAll(/(\d+)\s+(passed|failed|skipped)/g)) {
+        if (part[2] !== 'skipped') total += Number(part[1]);
         found = true;
       }
       continue;
     }
     if (/\bTest Files\b/.test(line)) continue;
-    const playwright = /(?:^|\s)(\d+)\s+(passed|failed|flaky)\b/.exec(line);
+    const playwright = /(?:^|\s)(\d+)\s+(passed|failed|flaky|skipped)\b/.exec(line);
     if (playwright) {
-      total += Number(playwright[1]);
+      if (playwright[2] !== 'skipped') total += Number(playwright[1]);
       found = true;
     }
   }
@@ -179,8 +180,8 @@ export function decideStep({ code, output = '', expectsTests = false, missing = 
     const count = countTests(output);
     if (count === null) {
       return {
-        outcome: 'ok',
-        message: 'comptage des tests illisible (succès sur le code de sortie)',
+        outcome: 'failed',
+        message: 'Comptage des tests illisible : impossible de prouver que des tests ont tourné.',
       };
     }
     return { outcome: 'ok', message: `${count} test${count > 1 ? 's' : ''}` };
