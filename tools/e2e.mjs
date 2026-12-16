@@ -84,7 +84,12 @@ if (run('docker', ['compose', 'up', '-d', '--wait', 'db']) !== 0) {
 }
 
 const sql = buildResetSql(config.database);
-const psql = (statement) => run('docker', buildPsqlArgs(config, statement), { stdio: 'inherit' });
+// Groupe à part : le signal d'arrêt relayé au groupe de e2e.mjs ne doit pas tuer le psql de nettoyage.
+const psql = (statement) =>
+  run('docker', buildPsqlArgs(config, statement), {
+    stdio: ['ignore', 'inherit', 'inherit'],
+    detached: true,
+  });
 
 const children = [];
 let stopping = false;
