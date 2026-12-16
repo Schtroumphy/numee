@@ -60,7 +60,10 @@ export type LoadInputErrorCode =
   | 'invalid-weekday' // workingWeekdays contient autre chose qu'un entier 1..7
   | 'unordered-weeks' // suite de semaines non strictement croissante (doublons inclus)
   | 'duplicate-week' // proposeMove : deux semaines avec le même weekStart
-  | 'unsafe-arithmetic'; // un produit entier dépasse Number.MAX_SAFE_INTEGER
+  | 'invalid-capacity' // WeekCapacity incohérente (jours non entiers, availableDays > workingDays, value fausse)
+  | 'invalid-item' // élément de charge de type ou de nature (kind) inconnu
+  | 'invalid-week-days' // weekDays : dates en doublon ou étalées sur plus de 7 jours
+  | 'unsafe-arithmetic'; // un produit ou une somme entière dépasse Number.MAX_SAFE_INTEGER
 
 /** Entrée invalide du calcul de charge : erreur de programmation, pas un cas métier. */
 export class LoadInputError extends Error {
@@ -112,7 +115,7 @@ export interface ExternalLoadItem {
 export type LoadItem = PersonalLoadItem | ExternalLoadItem;
 
 export interface WeekCapacityInput {
-  /** Dates de la semaine (typiquement 7). Doublons dédupliqués ; ordre libre. */
+  /** Dates de la semaine (typiquement 7) : distinctes, dans une fenêtre de 7 jours (sinon 'invalid-week-days') ; ordre libre. */
   weekDays: readonly CalendarDate[];
   /** Jours off de l'utilisatrice. Tout jour absent de weekDays ou non ouvré est sans effet. */
   daysOff: readonly CalendarDate[];
@@ -192,9 +195,9 @@ export interface MoveProposal {
 export function parseCalendarDate(date: CalendarDate): number;
 /** Jour ISO (1 = lundi … 7 = dimanche) d'une date calendaire. @throws 'invalid-date' */
 export function isoWeekday(date: CalendarDate): IsoWeekday;
-/** Jours entiers de `from` à `to` (positif si to > from). @throws 'invalid-date' */
+/** Jours entiers de `from` à `to` (positif si to > from). Exporté par dates.ts pour les tests et usages internes ; absent de l'export public (ADR 0010 §12). @throws 'invalid-date' */
 export function daysBetween(from: CalendarDate, to: CalendarDate): number;
-/** Instant ISO -> millisecondes depuis l'époque, par calcul entier (sans Date). Exige T, minutes, et Z ou ±HH:MM ; secondes 00-59 ; fraction 1 à 3 chiffres. 24:00 refusé. @throws 'invalid-instant' */
+/** Instant ISO -> millisecondes depuis l'époque, par calcul entier (sans Date). Exige T, minutes, et Z ou ±HH:MM / ±HHMM (−12:00 à +14:00) ; secondes 00-59 ; fraction 1 à 9 chiffres tronquée à la ms. 24:00 refusé. @throws 'invalid-instant' */
 export function parseInstantMs(instant: IsoInstant): number;
 ```
 
@@ -277,6 +280,7 @@ export function computeWeekLoad(input: WeekLoadInput): WeekLoad;
  * (weekStart exactement 7 jours avant) est présente et rouge. Une semaine absente casse la chaîne.
  * Exemples : [R,R] -> alerte sur la 2e ; [R,R,R] -> 2e et 3e ; [R,R,V,R,R] -> 2e et 5e ; [R,V,R], [R], [A,R], [R,A] -> aucune.
  * Résultat trié par weekStart croissant. Suite vide -> [].
+ * PRÉCONDITION (appelants k4g.7, k6b.6) : trier par weekStart croissant (un lundi par semaine) AVANT l'appel ; une suite non ordonnée est rejetée, jamais réordonnée.
  * @throws LoadInputError 'unordered-weeks' (non strictement croissant, doublon inclus) | 'invalid-date'
  */
 export function findRedChainAlerts(weeks: readonly WeekLevel[]): readonly RedChainAlert[];
@@ -313,7 +317,7 @@ Valeurs : `LOAD_LEVELS, DEFAULT_WORKING_WEEKDAYS, EXTERNAL_EVENT_SLOT_MINUTES, A
 - Couverture : global 90 % conservé ; `src/load/**` à 100 % lignes/branches/fonctions/instructions (étape 9). Tests sans dépendance nouvelle ; propriétés par tables de cas déterministes et boucles exhaustives.
 - `dates` : bissextiles (2024-02-29 oui, 2100-02-29 non), mois/jours invalides, formats (`2026-1-1`, espaces, `2026-12-16T00:00`), jour ISO connu (2026-12-16 = mercredi, 2026-12-14 = lundi, 2026-12-20 = dimanche), enjambement d'année, instants avec `Z`/offset/fraction, `24:00`, secondes 60, instants sans décalage refusés.
 - `points` : table CA1 (0 min, 1 min, 1 h, 2 h, 2 h 01, 4 h, 4 h 01, 6 h), secondes (2 h 00 min 01 s = 2), offsets différents pour un même instant, nuit du changement d'heure (durée réelle), fin < début → `invalid-duration`, instant invalide, points perso 0 à 5 tels quels quel que soit le type, négatif/décimal/NaN/Infinity → `invalid-points`.
-- `capacity` : CA3 (12, 9,6, 8, 0), week-end jours off sans effet, jour off hors semaine ignoré, doublons (weekDays et daysOff) dédupliqués, `workingWeekdays` personnalisé (ex. lun-sam, `[]` → 0 ouvré), seuil 0/-1/1,5/NaN → `invalid-threshold`, semaine vide.
+- `capacity` : CA3 (12, 9,6, 8, 0), week-end jours off sans effet, jour off hors semaine ignoré, doublons de daysOff dédupliqués, doublon ou fenêtre > 7 jours dans weekDays → `invalid-week-days`, `workingWeekdays` personnalisé (ex. lun-sam, `[]` → 0 ouvré), seuil 0/-1/1,5/NaN → `invalid-threshold`, semaine vide.
 - `level` : CA5 complet aux trois jeux de capacités (100, 12, 9,6) autour de 69/70/100/101 %, CA6 (capacité 0 : score 0 vert, > 0 rouge, `ratio` null), `compareFill` (symétrie, transitivité sur un jeu, zéro-capacité), garde `unsafe-arithmetic` (valeurs géantes), absence de dépendance au ratio flottant (cas 6,72 / 9,6).
 - `week` : CA2 (1+2+0+0+2 = 5, `byType` complet, `externalPoints` 2), semaine vide = 0, CA4 (seuil 20 → 50 % vert, seuil 8 → 125 % rouge, seuil 12 défaut), `reasons` (ordre, `day-off` triés, `zero-point-item`, `no-working-day`, `all-days-off`), élément sur un jour off garde ses points, entrées gelées profondément non mutées, `JSON.parse(JSON.stringify(x))` égal à `x`.
 - `streak` : les 7 exemples CA7 + cas non adjacent (trou de 14 jours), enjambement de mois et d'année, suite vide, doublon ou ordre décroissant → `unordered-weeks`, `crossedIntoRed` (9 combinaisons).
