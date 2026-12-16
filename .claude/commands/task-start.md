@@ -9,5 +9,6 @@ argument-hint: "[id-beads]"
 2. Refuse si la tâche est un epic, est bloquée, ou touche le schéma (label `db`) alors qu'une autre tâche `db` est en cours (`bd list --status in_progress`).
 3. `bd update <id> --claim`.
 4. Crée la branche depuis `develop` : `feature/<id>-<slug>` (ou un worktree `../numee-<id>` si une autre tâche est en cours). Vérifie que `develop` existe ; sinon dis-le.
-5. `bd update <id> --append-notes "Étape: 1 prise · branche feature/<id>-<slug>"`.
-6. Annonce en une ligne (tâche, branche) puis enchaîne directement sur `/task-refine <id>`.
+5. Publie la branche : `git push -u origin feature/<id>-<slug>` (échec → note sur la tâche, continue).
+6. `bd update <id> --append-notes "Étape: 1 prise · branche feature/<id>-<slug>"`.
+7. Annonce en une ligne (tâche, branche) puis enchaîne directement sur `/task-refine <id>`.

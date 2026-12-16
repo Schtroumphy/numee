@@ -20,7 +20,7 @@ description: Branches, worktrees, rebase et merge de Numee (une tâche beads = u
    `git worktree add ../numee-<id> -b feature/<id>-<slug> develop`
    Ne jamais mélanger deux branches dans le même dossier.
 3. Commits avec le skill `gitmoji`.
-4. Avant le merge : `git rebase develop`, tests verts (unitaires, intégration, E2E concernés), revue Plannotator validée.
+4. Avant le merge : `git merge develop` dans la feature (pas de rebase une fois la branche poussée), tests verts (unitaires, intégration, E2E concernés), auto-revue validée.
 5. Merge dans `develop` en `--no-ff`, **une branche à la fois**, puis suppression de la branche et du worktree :
    ```bash
    git switch develop
@@ -42,4 +42,4 @@ Minuscules, tirets, sans accents, 5 mots max : `feature/numee-ab12-score-de-char
 
 - 2 tâches maximum de front, uniquement si `bd ready` les donne sans dépendance entre elles.
 - Une tâche qui touche le schéma de base (label `db`) n'avance jamais en parallèle d'une autre tâche `db`.
-- Le merge reste séquentiel : la seconde tâche se rebase sur `develop` avant son propre merge.
+- Le merge reste séquentiel : la seconde tâche met à jour sa feature avec `develop` avant son propre merge.
