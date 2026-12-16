@@ -1,4 +1,5 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { purgeOtherQueries } from './auth';
 import { ApiRequestError } from './client';
 
 const SESSION_KEY = ['session'] as const;
@@ -24,6 +25,7 @@ export function createQueryClient(defaultOptions?: ConstructorParameters<typeof 
     if (!isExpiredSession(error)) return;
     if (client.getQueryData(SESSION_KEY) === null) return;
     client.setQueryData(SESSION_KEY, null);
+    purgeOtherQueries(client);
   };
   const client: QueryClient = new QueryClient({
     ...defaultOptions,

@@ -38,3 +38,5 @@ L'API d'auth (ADR 0007) expose une liste blanche `/auth/*` avec messages d'erreu
 - Tout changement de teinte d'erreur ne touche que `tokens.css` ; le test de contraste et de distance de teinte protègent l'AA et la réserve de la charge.
 - Les textes de validation FR dépendent d'un mapping code d'issue → clé : un nouveau code Zod non mappé retombe sur un message générique (test dédié).
 - Risque accepté : `refetchOnWindowFocus` sur la session ajoute un appel au retour dans l'onglet (peu coûteux, nécessaire au cas multi-onglets).
+- Purge sur changement d'identité : un 401 métier purge les autres requêtes, et `useSession` purge avant d'exposer une session dont `user.id` diffère de la précédente (y compris `null` → utilisateur après expiration) ; un refetch du même utilisateur conserve le cache.
+- À traiter (génération de session) lors de la première mutation métier : une mutation lancée sous le compte A qui répond 401 après la connexion de B réécrirait la session de B à `null`.

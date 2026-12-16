@@ -14,9 +14,17 @@ export const SESSION_STALE_MS = 5 * 60_000;
 
 /** Session courante (`GET /auth/get-session`) : `null` sans session. Source unique (ADR 0008). */
 export function useSession() {
+  const queryClient = useQueryClient();
   return useQuery<SessionOrNull, ApiRequestError>({
     queryKey: SESSION_QUERY_KEY,
-    queryFn: () => apiGet('/auth/get-session', sessionOrNullSchema),
+    queryFn: async () => {
+      const previous = queryClient.getQueryData<SessionOrNull>(SESSION_QUERY_KEY);
+      const next = await apiGet('/auth/get-session', sessionOrNullSchema);
+      // Changement d'identité (autre compte, ou retour après expiration) : purge avant d'exposer la session.
+      if (previous !== undefined && previous?.user.id !== next?.user.id)
+        purgeOtherQueries(queryClient);
+      return next;
+    },
     retry: false,
     staleTime: SESSION_STALE_MS,
     refetchOnWindowFocus: true,
@@ -27,6 +35,11 @@ export function useSession() {
 export function resetCacheTo(queryClient: QueryClient, session: SessionOrNull): void {
   // Session d'abord : les observateurs de `useSession` la voient avant que le reste soit retiré.
   queryClient.setQueryData<SessionOrNull>(SESSION_QUERY_KEY, session);
+  purgeOtherQueries(queryClient);
+}
+
+/** Annule et retire toutes les requêtes sauf la session. */
+export function purgeOtherQueries(queryClient: QueryClient): void {
   void queryClient.cancelQueries({ predicate: (query) => !isSessionQuery(query.queryKey) });
   queryClient.removeQueries({ predicate: (query) => !isSessionQuery(query.queryKey) });
 }

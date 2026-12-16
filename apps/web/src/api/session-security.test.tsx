@@ -50,7 +50,7 @@ describe('401 hors /auth/* : la session expirée redirige vers la connexion', ()
     expect(client.getQueryData(['session'])).toBeNull();
   });
 
-  it('un 401 de /auth/get-session ne boucle pas et un 500 métier ne touche pas la session', async () => {
+  it('un 500 métier ne touche pas la session et ne la relit pas', async () => {
     const { client, calls } = renderAuthApp('/mois', {
       business: apiError(500, 'internal_error', 'boom'),
     });
@@ -58,6 +58,78 @@ describe('401 hors /auth/* : la session expirée redirige vers la connexion', ()
     await expect(fetchBusiness(client)).rejects.toThrow();
     expect(client.getQueryData(['session'])).toBeTruthy();
     expect(calls('/auth/get-session')).toHaveLength(1);
+  });
+});
+
+describe('401 de /auth/* : pas de boucle', () => {
+  it('get-session et connexion en 401 : session non réécrite, aucune redirection parasite', async () => {
+    const unauthorized = apiError(401, 'unauthorized', 'Non connecté.');
+    const { client, user, router, calls } = renderAuthApp('/connexion', {
+      session: null,
+      getSession: unauthorized,
+      signIn: unauthorized,
+    });
+    await user.type(await screen.findByLabelText('E-mail'), 'b@example.com');
+    await user.type(screen.getByLabelText('Mot de passe'), 'motdepasse-solide');
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    await waitFor(() => expect(calls('/auth/sign-in/email')).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(router.state.location.pathname).toBe('/connexion');
+    expect(router.state.location.search).toBe('');
+    expect(client.getQueryData(['session'])).toBeUndefined();
+    expect(calls('/auth/get-session').length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('changement d’identité de session : purge du cache', () => {
+  const B = { id: 'u2', email: 'b@example.com', name: 'B' };
+
+  it('401 métier : les autres requêtes en cache sont purgées', async () => {
+    const { client } = renderAuthApp('/mois', {
+      business: apiError(401, 'unauthorized', 'Non connecté.'),
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Mois' });
+    client.setQueryData(['donnees-privees-test'], { secret: 'compte A' });
+    await expect(fetchBusiness(client)).rejects.toThrow();
+    await waitFor(() => expect(client.getQueryData(['session'])).toBeNull());
+    expect(client.getQueryData(['donnees-privees-test'])).toBeUndefined();
+  });
+
+  it('connexion ambiguë après expiration : le cookie de B est trouvé, le cache de A purgé', async () => {
+    const { client, state, user, router } = renderAuthApp('/mois', {
+      business: apiError(401, 'unauthorized', 'Non connecté.'),
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Mois' });
+    client.setQueryData(['donnees-privees-test'], { secret: 'compte A' });
+    await expect(fetchBusiness(client)).rejects.toThrow();
+    await screen.findByLabelText('E-mail');
+    client.setQueryData(['donnees-privees-test'], { secret: 'compte A' });
+    state.signIn = { status: 200, body: { inattendu: true } };
+    state.session = B;
+    await user.type(screen.getByLabelText('E-mail'), 'b@example.com');
+    await user.type(screen.getByLabelText('Mot de passe'), 'motdepasse-solide');
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    await waitFor(() => expect(router.state.location.pathname).not.toBe('/connexion'));
+    expect(client.getQueryData(['donnees-privees-test'])).toBeUndefined();
+    expect((client.getQueryData(['session']) as { user: { id: string } }).user.id).toBe('u2');
+  });
+
+  it('refetch de session après changement de compte ailleurs : cache purgé', async () => {
+    const { client, state } = renderAuthApp('/mois');
+    await screen.findByRole('heading', { level: 1, name: 'Mois' });
+    client.setQueryData(['donnees-privees-test'], { secret: 'compte A' });
+    state.session = B;
+    await client.refetchQueries({ queryKey: ['session'] });
+    expect(client.getQueryData(['donnees-privees-test'])).toBeUndefined();
+    expect((client.getQueryData(['session']) as { user: { id: string } }).user.id).toBe('u2');
+  });
+
+  it('même utilisateur : le cache est conservé', async () => {
+    const { client } = renderAuthApp('/mois');
+    await screen.findByRole('heading', { level: 1, name: 'Mois' });
+    client.setQueryData(['donnees-privees-test'], { secret: 'compte A' });
+    await client.refetchQueries({ queryKey: ['session'] });
+    expect(client.getQueryData(['donnees-privees-test'])).toEqual({ secret: 'compte A' });
   });
 });
 
