@@ -67,9 +67,9 @@ describe('migrations (CA1, CA2)', () => {
     );
   });
 
-  it('CA2 · le journal compte les 6 migrations (0000 à 0005)', async () => {
+  it('CA2 · le journal compte les 7 migrations (0000 à 0006)', async () => {
     const rows = await q(pool, 'SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations');
-    expect(rows[0]?.n).toBe(6);
+    expect(rows[0]?.n).toBe(7);
   });
 
   it('CA1 · contraintes : clés primaires, FK cascade, unicité user_id, CHECK', async () => {

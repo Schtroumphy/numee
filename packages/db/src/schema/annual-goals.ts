@@ -8,7 +8,7 @@ import { users } from './users.js';
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 2000;
 const IMAGE_PATH_MAX = 255;
-/** `btrim` seul ne retire que les espaces : on retire aussi tabulations et retours à la ligne. */
+/** `btrim` seul ne retire que les espaces : on retire aussi tabulations et retours à la ligne. La borne s'applique aussi à la valeur brute (migration 0006). */
 const BLANKS = String.raw`E' \t\r\n'`;
 
 /**
@@ -50,7 +50,7 @@ export const annualGoals = pgTable(
     ),
     check(
       'annual_goals_title_ck',
-      sql`char_length(btrim(${table.title}, ${sql.raw(BLANKS)})) between 1 and ${sql.raw(String(TITLE_MAX))}`,
+      sql`char_length(${table.title}) <= ${sql.raw(String(TITLE_MAX))} and char_length(btrim(${table.title}, ${sql.raw(BLANKS)})) between 1 and ${sql.raw(String(TITLE_MAX))}`,
     ),
     check(
       'annual_goals_description_ck',

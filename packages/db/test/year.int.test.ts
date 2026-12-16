@@ -111,6 +111,15 @@ describe('life_domains : défauts et CHECK (CA1)', () => {
     expect(await sqlState(() => mkDomain(u, { name: 'x'.repeat(40) }))).toBeNull();
   });
 
+  it("CA1 · borne sur la valeur brute : 40 caractères utiles entourés d'espaces refusés (0006)", async () => {
+    const u = await mkUser('a@example.fr');
+    expect(await sqlState(() => mkDomain(u, { name: ` ${'x'.repeat(40)} ` }))).toBe('23514');
+    expect(await sqlState(() => mkDomain(u, { name: `${' '.repeat(100)}x` }))).toBe('23514');
+    // Les points de code comptent pour 1 : 40 emojis passent, 41 non.
+    expect(await sqlState(() => mkDomain(u, { name: '😀'.repeat(40) }))).toBeNull();
+    expect(await sqlState(() => mkDomain(u, { name: '😀'.repeat(41) }))).toBe('23514');
+  });
+
   it('CA1 · emoji vide ou de 17 caractères refusé, 16 acceptés', async () => {
     const u = await mkUser('a@example.fr');
     expect(await sqlState(() => mkDomain(u, { emoji: '' }))).toBe('23514');
@@ -217,6 +226,12 @@ describe('annual_goals : défauts et CHECK (CA3, CA4, CA5, CA8)', () => {
     const { u, d } = await ctx();
     expect(await sqlState(() => mkGoal(u, d, { title: 'x'.repeat(121) }))).toBe('23514');
     expect(await sqlState(() => mkGoal(u, d, { title: 'x'.repeat(120) }))).toBeNull();
+  });
+
+  it('CA3 · borne sur la valeur brute du titre : espaces autour refusés au-delà de 120 (0006)', async () => {
+    const { u, d } = await ctx();
+    expect(await sqlState(() => mkGoal(u, d, { title: ` ${'x'.repeat(120)} ` }))).toBe('23514');
+    expect(await sqlState(() => mkGoal(u, d, { title: '😀'.repeat(120) }))).toBeNull();
   });
 
   it('CA3 · description de 2001 caractères refusée, 2000 acceptés', async () => {

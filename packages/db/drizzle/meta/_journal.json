@@ -43,6 +43,13 @@
       "when": 1797433189403,
       "tag": "0005_year_updated_at_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797433817912,
+      "tag": "0006_bornes_brutes_nom_titre",
+      "breakpoints": true
     }
   ]
 }
