@@ -1,11 +1,19 @@
 import { createDb } from '@numee/db';
 import { buildApp } from './app.js';
+import { createAuth } from './auth/auth.js';
+import { createSessionResolver } from './auth/resolve-session.js';
 import { parseEnv } from './env.js';
 
 async function main(): Promise<void> {
   const env = parseEnv();
   const { db, close } = createDb(env.DATABASE_URL);
-  const app = await buildApp({ db, logger: { level: env.LOG_LEVEL } });
+  const auth = createAuth({ db, env });
+  const app = await buildApp({
+    db,
+    auth,
+    resolveSession: createSessionResolver(auth),
+    logger: { level: env.LOG_LEVEL },
+  });
 
   let stopping = false;
   const stop = async (signal: string): Promise<void> => {

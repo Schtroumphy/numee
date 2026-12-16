@@ -6,6 +6,10 @@ export const MESSAGES = {
   notFound: 'Ressource introuvable.',
   internal: 'Une erreur est survenue.',
   databaseUnavailable: 'Base de données indisponible.',
+  invalidCredentials: 'E-mail ou mot de passe incorrect.',
+  signUpRefused: 'Impossible de créer le compte avec ces informations.',
+  forbiddenOrigin: 'Origine non autorisée.',
+  tooManyAttempts: 'Trop de tentatives. Réessayez dans quelques instants.',
   missingDatabaseUrl: 'DATABASE_URL introuvable. Copiez .env.example en .env puis relancez.',
   invalidEnv: "Configuration invalide : vérifiez les variables d'environnement.",
   missingAuthSecret:
@@ -24,5 +28,9 @@ export const ERROR_CODES = {
   validation: 'validation_error',
   unauthenticated: 'unauthenticated',
   notFound: 'not_found',
+  invalidCredentials: 'invalid_credentials',
+  signUpRefused: 'sign_up_refused',
+  forbidden: 'forbidden',
+  tooManyRequests: 'too_many_requests',
   internal: 'internal_error',
 } as const;

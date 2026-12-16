@@ -2,6 +2,8 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastif
 import { sql } from 'drizzle-orm';
 import type { Database } from '@numee/db';
 import { registerErrorHandling } from './errors.js';
+import type { Auth } from './auth/auth.js';
+import { registerAuthRoutes } from './routes/auth.js';
 import { registerHealthRoute } from './routes/health.js';
 import { registerMeSettingsRoutes } from './routes/me-settings.js';
 import { createRequireUser, noSession, type SessionResolver } from './session.js';
@@ -11,13 +13,28 @@ export interface BuildAppOptions {
   db: Database;
   /** Point d'injection de la session (Better Auth en rgv.6). Par défaut : aucune session. */
   resolveSession?: SessionResolver;
+  /** Instance Better Auth ; si présente, les routes `/auth/*` sont montées. */
+  auth?: Auth;
   logger?: FastifyServerOptions['logger'];
+}
+
+/** Chemins pino masqués : jamais de cookie, jeton ou mot de passe dans les journaux (ADR 0007 §12). */
+const REDACTED_PATHS = [
+  'req.headers.cookie',
+  'req.headers.authorization',
+  'res.headers["set-cookie"]',
+  'req.body.password',
+];
+
+function withRedaction(logger: NonNullable<FastifyServerOptions['logger']>) {
+  if (typeof logger !== 'object') return logger;
+  return { ...logger, redact: { paths: REDACTED_PATHS, censor: '[masqué]' } };
 }
 
 /** Construit l'application Fastify (sans écouter) : testable via `app.inject`. */
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
-  const { db, resolveSession = noSession } = options;
-  const app = Fastify({ logger: options.logger ?? { level: 'info' } });
+  const { db, auth, resolveSession = noSession } = options;
+  const app = Fastify({ logger: withRedaction(options.logger ?? { level: 'info' }) });
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -27,6 +44,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
 
   registerHealthRoute(app, () => db.execute(sql`select 1`));
   registerMeSettingsRoutes(app, createRequireUser(resolveSession, db));
+  if (auth) registerAuthRoutes(app, auth, auth.options.baseURL ?? 'http://localhost');
 
   return app;
 }
