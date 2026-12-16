@@ -1,3 +1,4 @@
+import process from 'node:process';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
@@ -27,8 +28,7 @@ const server = createServer(async (req, res) => {
   } catch {
     return send(res, 400, 'Requête invalide.');
   }
-  const rawPath = (req.url ?? '').split('?')[0];
-  if (pathname.split('/').includes('..') || rawPath.includes('..') || pathname.includes('\0')) {
+  if (pathname.includes('\0')) {
     return send(res, 403, 'Accès refusé.');
   }
   let file = resolve(join(DOCS_ROOT, pathname));
@@ -47,6 +47,15 @@ const server = createServer(async (req, res) => {
   } catch {
     send(res, 404, 'Introuvable.');
   }
+});
+
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`Le port ${PORT} est déjà utilisé. Libérez-le ou définissez DOCS_PORT.`);
+  } else {
+    console.error(`Impossible de démarrer le serveur : ${error.message}`);
+  }
+  process.exit(1);
 });
 
 server.listen(PORT, '127.0.0.1', () => {
