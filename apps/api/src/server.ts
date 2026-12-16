@@ -12,6 +12,7 @@ async function main(): Promise<void> {
     db,
     auth,
     resolveSession: createSessionResolver(auth),
+    trustedProxies: env.AUTH_TRUSTED_PROXIES,
     logger: { level: env.LOG_LEVEL },
   });
 

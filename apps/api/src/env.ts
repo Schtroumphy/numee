@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_TRUSTED_PROXIES, isValidProxyEntry } from './client-ip.js';
 import { MESSAGES } from './messages.js';
 
 export interface ApiEnv {
@@ -13,6 +14,8 @@ export interface ApiEnv {
   AUTH_TRUSTED_ORIGINS: string[];
   AUTH_RATE_LIMIT_MAX: number;
   AUTH_RATE_LIMIT_WINDOW_S: number;
+  /** Pairs TCP dont `X-Real-IP` est cru (IP ou CIDR) ; défaut : boucle locale et réseaux privés. */
+  AUTH_TRUSTED_PROXIES: string[];
 }
 
 export const AUTH_SECRET_MIN_LENGTH = 32;
@@ -35,6 +38,7 @@ function authEnv(
   | 'AUTH_TRUSTED_ORIGINS'
   | 'AUTH_RATE_LIMIT_MAX'
   | 'AUTH_RATE_LIMIT_WINDOW_S'
+  | 'AUTH_TRUSTED_PROXIES'
 > {
   const secret = source['BETTER_AUTH_SECRET']?.trim();
   if (!secret) throw new Error(MESSAGES.missingAuthSecret);
@@ -82,8 +86,16 @@ function authEnv(
   if (!windowS.success) {
     throw new Error(`${MESSAGES.invalidEnv} AUTH_RATE_LIMIT_WINDOW_S doit être un entier positif.`);
   }
+  const proxies = (source['AUTH_TRUSTED_PROXIES'] ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item !== '');
+  if (!proxies.every(isValidProxyEntry)) {
+    throw new Error(`${MESSAGES.invalidEnv} ${MESSAGES.invalidTrustedProxies}`);
+  }
   return {
     BETTER_AUTH_SECRET: secret,
+    AUTH_TRUSTED_PROXIES: proxies.length > 0 ? proxies : [...DEFAULT_TRUSTED_PROXIES],
     BETTER_AUTH_URL: origin,
     AUTH_TRUSTED_ORIGINS: trusted,
     AUTH_RATE_LIMIT_MAX: max.data,

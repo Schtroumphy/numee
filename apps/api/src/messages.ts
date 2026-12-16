@@ -21,6 +21,8 @@ export const MESSAGES = {
     "BETTER_AUTH_URL doit être l'origine publique de l'application (ex. http://localhost:5173), sans chemin.",
   invalidTrustedOrigins:
     "AUTH_TRUSTED_ORIGINS doit être une liste d'origines http(s) séparées par des virgules.",
+  invalidTrustedProxies:
+    "AUTH_TRUSTED_PROXIES doit être une liste d'IP ou de CIDR séparés par des virgules.",
 } as const;
 
 /** Codes d'erreur stables (champ `error` de la réponse). */

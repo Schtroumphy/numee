@@ -75,4 +75,14 @@ describe("environnement d'authentification", () => {
       /AUTH_RATE_LIMIT_WINDOW_S/,
     );
   });
+
+  it('AUTH_TRUSTED_PROXIES : défaut loopback et réseaux privés, liste personnalisée, valeur invalide refusée', () => {
+    expect(parseEnv(BASE).AUTH_TRUSTED_PROXIES).toContain('172.16.0.0/12');
+    expect(
+      parseEnv({ ...BASE, AUTH_TRUSTED_PROXIES: '203.0.113.0/24, ::1' }).AUTH_TRUSTED_PROXIES,
+    ).toEqual(['203.0.113.0/24', '::1']);
+    expect(() => parseEnv({ ...BASE, AUTH_TRUSTED_PROXIES: 'nimporte' })).toThrow(
+      /AUTH_TRUSTED_PROXIES/,
+    );
+  });
 });

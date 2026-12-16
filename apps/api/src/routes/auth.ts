@@ -1,14 +1,26 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ApiError } from '@numee/shared';
-import { signInSchema, signUpSchema } from '@numee/shared';
+import { sessionUserSchema, signInSchema, signUpSchema } from '@numee/shared';
 import type { z } from 'zod';
 import type { Auth } from '../auth/auth.js';
-import { HttpError } from '../errors.js';
+import { resolveClientIp, type ProxyMatcher } from '../client-ip.js';
+import { HttpError, NotFoundError } from '../errors.js';
 import { ERROR_CODES, MESSAGES } from '../messages.js';
 import { RequestValidationError } from '../zod.js';
 
 const SIGN_UP_PATH = '/auth/sign-up/email';
 const SIGN_IN_PATH = '/auth/sign-in/email';
+
+const SIGN_OUT_PATH = '/auth/sign-out';
+const GET_SESSION_PATH = '/auth/get-session';
+
+/** Liste blanche des routes exposées (ADR 0007 §4) : tout le reste répond 404. */
+const ALLOWED_ROUTES = new Set([
+  `POST ${SIGN_UP_PATH}`,
+  `POST ${SIGN_IN_PATH}`,
+  `POST ${SIGN_OUT_PATH}`,
+  `GET ${GET_SESSION_PATH}`,
+]);
 
 /** En-têtes de réponse que Fastify recalcule ou que nous traitons à part. */
 const SKIPPED_RESPONSE_HEADERS = new Set([
@@ -73,14 +85,42 @@ function normalizeBody(path: string, raw: Buffer): string | undefined {
   return JSON.stringify({ email: input.email, password: input.password, name });
 }
 
-function toRequestHeaders(request: FastifyRequest): Headers {
+/**
+ * En-têtes transmis à Better Auth. `X-Real-IP` est réécrit avec l'IP calculée ici (jamais la valeur
+ * brute du client) et `X-Forwarded-For` retiré : la limitation de débit n'est pas contournable.
+ */
+function toRequestHeaders(request: FastifyRequest, clientIp: string): Headers {
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
     if (value === undefined || SKIPPED_REQUEST_HEADERS.has(name)) continue;
+    if (name === 'x-real-ip' || name === 'x-forwarded-for') continue;
     if (Array.isArray(value)) for (const item of value) headers.append(name, item);
     else headers.set(name, value);
   }
+  headers.set('x-real-ip', clientIp);
   return headers;
+}
+
+/** Ne laisse sortir que l'utilisateur public (id, e-mail, nom) : jamais jeton, IP ni user-agent. */
+function publicUser(value: unknown): z.infer<typeof sessionUserSchema> | undefined {
+  const parsed = sessionUserSchema.safeParse(value);
+  if (!parsed.success) return undefined;
+  const { id, email, name } = parsed.data;
+  return { id, email, ...(name === undefined ? {} : { name }) };
+}
+
+function successBody(path: string, text: string): string {
+  if (path === SIGN_OUT_PATH) return JSON.stringify({ success: true });
+  let data: unknown = null;
+  try {
+    data = text === '' ? null : JSON.parse(text);
+  } catch {
+    // corps non JSON : traité comme absent
+  }
+  const user =
+    data && typeof data === 'object' ? publicUser((data as { user?: unknown }).user) : undefined;
+  if (path === GET_SESSION_PATH && !user) return 'null';
+  return JSON.stringify({ user });
 }
 
 function errorBody(
@@ -126,7 +166,12 @@ function errorBody(
  * Monte `/auth/*` (Better Auth) dans un plugin encapsulé : le parseur de corps brut ne concerne
  * que ce sous-arbre (ADR 0007 §4). Les erreurs sont normalisées au format de l'API (ADR 0005).
  */
-export function registerAuthRoutes(app: FastifyInstance, auth: Auth, baseUrl: string): void {
+export function registerAuthRoutes(
+  app: FastifyInstance,
+  auth: Auth,
+  baseUrl: string,
+  isTrustedProxy: ProxyMatcher,
+): void {
   void app.register((scope, _options, done) => {
     scope.removeAllContentTypeParsers();
     scope.addContentTypeParser('*', { parseAs: 'buffer' }, (_request, body, next) => {
@@ -138,11 +183,17 @@ export function registerAuthRoutes(app: FastifyInstance, auth: Auth, baseUrl: st
       url: '/auth/*',
       handler: async (request: FastifyRequest, reply: FastifyReply) => {
         const path = request.url.split('?')[0] ?? request.url;
+        if (!ALLOWED_ROUTES.has(`${request.method} ${path}`)) throw new NotFoundError();
+        const clientIp = resolveClientIp(
+          request.raw.socket.remoteAddress,
+          request.headers['x-real-ip'],
+          isTrustedProxy,
+        );
         const raw = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
         const body = request.method === 'GET' ? undefined : normalizeBody(path, raw);
         const webRequest = new Request(new URL(request.url, baseUrl), {
           method: request.method,
-          headers: toRequestHeaders(request),
+          headers: toRequestHeaders(request, clientIp),
           ...(body === undefined ? {} : { body }),
         });
         const response = await auth.handler(webRequest);
@@ -159,7 +210,7 @@ export function registerAuthRoutes(app: FastifyInstance, auth: Auth, baseUrl: st
         }
         const cookies = response.headers.getSetCookie();
         if (cookies.length > 0) void reply.header('set-cookie', cookies);
-        return reply.code(response.status).send(text);
+        return reply.code(response.status).send(successBody(path, text));
       },
     });
     done();

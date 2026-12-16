@@ -106,6 +106,8 @@ export class AuthClient {
       origin?: string | null;
       cookie?: string | null;
       ip?: string;
+      /** Adresse du pair TCP simulé (défaut : 127.0.0.1, proxy de confiance). */
+      peer?: string;
     } = {},
   ): Promise<Reply> {
     const headers: Record<string, string> = { 'x-real-ip': opts.ip ?? this.ip, ...opts.headers };
@@ -119,6 +121,7 @@ export class AuthClient {
       method,
       url,
       headers,
+      ...(opts.peer ? { remoteAddress: opts.peer } : {}),
       ...(hasBody ? { payload: JSON.stringify(opts.body) } : {}),
     });
     const sc = res.headers['set-cookie'];
@@ -146,14 +149,19 @@ export class AuthClient {
     else this.jar.set(name, value);
   }
 
-  signUp(email: string, password = PASSWORD, name?: string, opts: { origin?: string | null } = {}) {
+  signUp(
+    email: string,
+    password = PASSWORD,
+    name?: string,
+    opts: { origin?: string | null; peer?: string } = {},
+  ) {
     return this.request('POST', '/auth/sign-up/email', {
       body: { email, password, ...(name === undefined ? {} : { name }) },
       ...opts,
     });
   }
 
-  signIn(email: string, password = PASSWORD, opts: { origin?: string | null } = {}) {
+  signIn(email: string, password = PASSWORD, opts: { origin?: string | null; peer?: string } = {}) {
     return this.request('POST', '/auth/sign-in/email', { body: { email, password }, ...opts });
   }
 

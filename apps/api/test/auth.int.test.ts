@@ -15,6 +15,12 @@ const MSG_BAD_CREDENTIALS = 'E-mail ou mot de passe incorrect.';
 const MSG_SIGNUP_REFUSED = 'Impossible de créer le compte avec ces informations.';
 const MSG_INVALID = 'Données invalides.';
 const MSG_401 = 'Authentification requise.';
+/**
+ * LIMITE ACCEPTÉE (ADR 0007 §14, label a-confirmer) : l'inscription ouverte sans vérification
+ * d'e-mail permet l'énumération (200 + cookie pour un e-mail libre, ce statut pour un e-mail pris) ;
+ * le message reste générique et la limitation de débit par IP freine le sondage.
+ */
+const EXISTING_EMAIL_STATUS = 422;
 
 let ctx: AuthContext;
 
@@ -70,6 +76,51 @@ describe('CA1 · inscription', () => {
     expect(res.raw).toContain('alice@example.test');
     expect(res.raw).not.toContain('argon2');
     expect(res.raw.toLowerCase()).not.toContain('"password"');
+  });
+
+  it('corps de succès : seulement id, e-mail, nom ; jamais jeton, IP ni user-agent', async () => {
+    const client = new AuthClient(ctx);
+    const up = await client.signUp('alice@example.test', PASSWORD, 'Alice');
+    const token = (await ctx.pool.query<{ token: string }>('SELECT token FROM session')).rows[0]
+      ?.token;
+    expect(token).toBeTruthy();
+    const sessionRes = await client.get('/auth/get-session');
+    const inRes = await new AuthClient(ctx).signIn('alice@example.test');
+    for (const res of [up, sessionRes, inRes]) {
+      expect(res.status).toBe(200);
+      expect(Object.keys(res.body)).toEqual(['user']);
+      expect(Object.keys(res.body['user'] as object).sort()).toEqual(['email', 'id', 'name']);
+      expect(res.raw).not.toContain(token);
+      expect(res.raw).not.toMatch(/token|ipAddress|userAgent/i);
+    }
+    expect(up.setCookies.length).toBeGreaterThan(0);
+    expect(sessionCookieName(client)).toBeDefined();
+  });
+
+  it('get-session sans cookie : null', async () => {
+    const res = await new AuthClient(ctx).get('/auth/get-session');
+    expect(res.status).toBe(200);
+    expect(res.raw).toBe('null');
+  });
+});
+
+describe('liste blanche des routes /auth', () => {
+  it.each([
+    ['GET', '/auth/ok'],
+    ['GET', '/auth/list-sessions'],
+    ['POST', '/auth/change-password'],
+    ['POST', '/auth/forget-password'],
+    ['POST', '/auth/delete-user'],
+    ['POST', '/auth/revoke-sessions'],
+    ['GET', '/auth/sign-in/email'],
+    ['POST', '/auth/get-session'],
+    ['GET', '/auth/sign-out'],
+    ['GET', '/auth/inconnue'],
+  ] as const)('%s %s : 404 au format uniforme', async (method, url) => {
+    const client = await signedUpClient(ctx, `liste${Math.random().toString(36).slice(2)}@a.test`);
+    const res = await client.request(method, url, method === 'POST' ? { body: {} } : {});
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: 'not_found', message: 'Ressource introuvable.' });
   });
 });
 
@@ -231,10 +282,8 @@ describe('CA6 · inscription refusée sans fuite et entrées invalides', () => {
     const sessionsBefore = await count(ctx, 'SELECT count(*) n FROM session');
     const other = new AuthClient(ctx);
     const res = await other.signUp('ALICE@example.test', 'un-autre-mot-de-passe');
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(res.status).toBeLessThan(500);
-    expect(res.status).not.toBe(401);
-    expect(res.body.message).toBe(MSG_SIGNUP_REFUSED);
+    expect(res.status).toBe(EXISTING_EMAIL_STATUS);
+    expect(res.body).toEqual({ error: 'sign_up_refused', message: MSG_SIGNUP_REFUSED });
     expect(res.raw.toLowerCase()).not.toMatch(/existe|exist|déjà|already/);
     expect(res.setCookies).toHaveLength(0);
     expect(await count(ctx, 'SELECT count(*) n FROM session')).toBe(sessionsBefore);
@@ -252,7 +301,7 @@ describe('CA6 · inscription refusée sans fuite et entrées invalides', () => {
     ]);
     const statuses = [a.status, b.status].sort();
     expect(statuses[0]).toBe(200);
-    expect(statuses[1]).toBeGreaterThanOrEqual(400);
+    expect(statuses[1]).toBe(EXISTING_EMAIL_STATUS);
     const loser = a.status === 200 ? b : a;
     expect(loser.body.message).toBe(MSG_SIGNUP_REFUSED);
     expect(await count(ctx, 'SELECT count(*) n FROM users')).toBe(1);
@@ -529,6 +578,43 @@ describe('limitation de débit sur /auth', () => {
       expect(await count(limited, 'SELECT count(*) n FROM users')).toBe(2);
     } finally {
       await resetAuthData(limited);
+      await limited.close();
+    }
+  });
+
+  it('pair non fiable : X-Real-IP forgé ignoré, même bucket -> 429', async () => {
+    const limited = await createAuthContext({ rateLimitMax: 2, rateLimitWindowS: 60 });
+    try {
+      const peer = '203.0.113.9';
+      const attempt = (n: number) =>
+        new AuthClient(limited, `10.210.0.${n}`).signIn('inconnue@example.test', 'mauvais-mdp', {
+          peer,
+        });
+      expect((await attempt(1)).status).toBe(401);
+      expect((await attempt(2)).status).toBe(401);
+      expect((await attempt(3)).status).toBe(429);
+      // Un autre pair non fiable a son propre bucket.
+      const other = new AuthClient(limited, '10.210.0.4');
+      expect(
+        (await other.signIn('inconnue@example.test', 'mauvais-mdp', { peer: '203.0.113.10' }))
+          .status,
+      ).toBe(401);
+    } finally {
+      await limited.close();
+    }
+  });
+
+  it('pair de confiance : un bucket par IP annoncée', async () => {
+    const limited = await createAuthContext({ rateLimitMax: 2, rateLimitWindowS: 60 });
+    try {
+      const peer = '172.18.0.1';
+      const attempt = (ip: string) =>
+        new AuthClient(limited, ip).signIn('inconnue@example.test', 'mauvais-mdp', { peer });
+      expect((await attempt('198.51.100.1')).status).toBe(401);
+      expect((await attempt('198.51.100.1')).status).toBe(401);
+      expect((await attempt('198.51.100.1')).status).toBe(429);
+      expect((await attempt('198.51.100.2')).status).toBe(401);
+    } finally {
       await limited.close();
     }
   });

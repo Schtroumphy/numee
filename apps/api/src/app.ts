@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import { sql } from 'drizzle-orm';
 import type { Database } from '@numee/db';
+import { createProxyMatcher, DEFAULT_TRUSTED_PROXIES } from './client-ip.js';
 import { registerErrorHandling } from './errors.js';
 import type { Auth } from './auth/auth.js';
 import { registerAuthRoutes } from './routes/auth.js';
@@ -15,6 +16,8 @@ export interface BuildAppOptions {
   resolveSession?: SessionResolver;
   /** Instance Better Auth ; si présente, les routes `/auth/*` sont montées. */
   auth?: Auth;
+  /** Pairs TCP (IP ou CIDR) dont `X-Real-IP` est cru ; défaut : boucle locale et réseaux privés. */
+  trustedProxies?: readonly string[];
   logger?: FastifyServerOptions['logger'];
 }
 
@@ -44,7 +47,13 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
 
   registerHealthRoute(app, () => db.execute(sql`select 1`));
   registerMeSettingsRoutes(app, createRequireUser(resolveSession, db));
-  if (auth) registerAuthRoutes(app, auth, auth.options.baseURL ?? 'http://localhost');
+  if (auth)
+    registerAuthRoutes(
+      app,
+      auth,
+      auth.options.baseURL ?? 'http://localhost',
+      createProxyMatcher(options.trustedProxies ?? DEFAULT_TRUSTED_PROXIES),
+    );
 
   return app;
 }
