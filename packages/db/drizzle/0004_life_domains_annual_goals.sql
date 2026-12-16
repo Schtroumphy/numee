@@ -6,7 +6,7 @@ CREATE TABLE "life_domains" (
 	"position" integer NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "life_domains_name_ck" CHECK (char_length(btrim("life_domains"."name")) between 1 and 40),
+	CONSTRAINT "life_domains_name_ck" CHECK (char_length(btrim("life_domains"."name", E' \t\r\n')) between 1 and 40),
 	CONSTRAINT "life_domains_emoji_ck" CHECK ("life_domains"."emoji" is null or char_length("life_domains"."emoji") between 1 and 16),
 	CONSTRAINT "life_domains_position_ck" CHECK ("life_domains"."position" >= 0)
 );
@@ -24,7 +24,7 @@ CREATE TABLE "annual_goals" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "annual_goals_year_ck" CHECK ("annual_goals"."year" between 2000 and 2100),
-	CONSTRAINT "annual_goals_title_ck" CHECK (char_length(btrim("annual_goals"."title")) between 1 and 120),
+	CONSTRAINT "annual_goals_title_ck" CHECK (char_length(btrim("annual_goals"."title", E' \t\r\n')) between 1 and 120),
 	CONSTRAINT "annual_goals_description_ck" CHECK ("annual_goals"."description" is null or char_length("annual_goals"."description") <= 2000),
 	CONSTRAINT "annual_goals_progress_ck" CHECK ("annual_goals"."progress" between 0 and 100),
 	CONSTRAINT "annual_goals_status_ck" CHECK ("annual_goals"."status" in ('active', 'archived')),

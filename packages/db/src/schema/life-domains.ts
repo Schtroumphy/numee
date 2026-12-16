@@ -6,6 +6,8 @@ import { users } from './users.js';
 /** Bornes alignées sur `createLifeDomainSchema` (`@numee/shared`). */
 const NAME_MAX = 40;
 const EMOJI_MAX = 16;
+/** `btrim` seul ne retire que les espaces : on retire aussi tabulations et retours à la ligne. */
+const BLANKS = String.raw`E' \t\r\n'`;
 
 /** Domaines de vie (Santé, Voyages…) propres à chaque utilisatrice, ordonnés par `position`. */
 export const lifeDomains = pgTable(
@@ -26,7 +28,7 @@ export const lifeDomains = pgTable(
     index('life_domains_user_id_position_idx').on(table.userId, table.position),
     check(
       'life_domains_name_ck',
-      sql`char_length(btrim(${table.name})) between 1 and ${sql.raw(String(NAME_MAX))}`,
+      sql`char_length(btrim(${table.name}, ${sql.raw(BLANKS)})) between 1 and ${sql.raw(String(NAME_MAX))}`,
     ),
     check(
       'life_domains_emoji_ck',

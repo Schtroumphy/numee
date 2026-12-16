@@ -33,14 +33,14 @@
     {
       "idx": 4,
       "version": "7",
-      "when": 1797432983869,
-      "tag": "0004_supreme_wallop",
+      "when": 1797433184614,
+      "tag": "0004_life_domains_annual_goals",
       "breakpoints": true
     },
     {
       "idx": 5,
       "version": "7",
-      "when": 1797432994438,
+      "when": 1797433189403,
       "tag": "0005_year_updated_at_triggers",
       "breakpoints": true
     }

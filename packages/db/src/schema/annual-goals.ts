@@ -8,6 +8,8 @@ import { users } from './users.js';
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 2000;
 const IMAGE_PATH_MAX = 255;
+/** `btrim` seul ne retire que les espaces : on retire aussi tabulations et retours à la ligne. */
+const BLANKS = String.raw`E' \t\r\n'`;
 
 /**
  * Grammaire des chemins d'image relatifs (ADR 0011 §7) : segments `[A-Za-z0-9_-]+` séparés par `/`,
@@ -48,7 +50,7 @@ export const annualGoals = pgTable(
     ),
     check(
       'annual_goals_title_ck',
-      sql`char_length(btrim(${table.title})) between 1 and ${sql.raw(String(TITLE_MAX))}`,
+      sql`char_length(btrim(${table.title}, ${sql.raw(BLANKS)})) between 1 and ${sql.raw(String(TITLE_MAX))}`,
     ),
     check(
       'annual_goals_description_ck',

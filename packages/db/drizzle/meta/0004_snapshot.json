@@ -1,5 +1,5 @@
 {
-  "id": "45b83ee9-a4db-40a3-999a-e46ef4ddc181",
+  "id": "e20ac45d-331d-4f81-a030-f8c76b698397",
   "prevId": "94c0e907-d86b-4cc1-b6c6-7bc69d2a2802",
   "version": "7",
   "dialect": "postgresql",
@@ -316,7 +316,7 @@
       "checkConstraints": {
         "life_domains_name_ck": {
           "name": "life_domains_name_ck",
-          "value": "char_length(btrim(\"life_domains\".\"name\")) between 1 and 40"
+          "value": "char_length(btrim(\"life_domains\".\"name\", E' \\t\\r\\n')) between 1 and 40"
         },
         "life_domains_emoji_ck": {
           "name": "life_domains_emoji_ck",
@@ -499,7 +499,7 @@
         },
         "annual_goals_title_ck": {
           "name": "annual_goals_title_ck",
-          "value": "char_length(btrim(\"annual_goals\".\"title\")) between 1 and 120"
+          "value": "char_length(btrim(\"annual_goals\".\"title\", E' \\t\\r\\n')) between 1 and 120"
         },
         "annual_goals_description_ck": {
           "name": "annual_goals_description_ck",
