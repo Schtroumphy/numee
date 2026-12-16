@@ -55,7 +55,9 @@ Cette tâche branche l'authentification réelle sur l'API livrée en rgv.5 : ell
 - **Inscription ouverte** (pas d'invitation) : le PRD vise l'usage personnel mais multi-utilisateur ; app exécutée en local, risque limité.
 - **Pas d'énumération de comptes** : messages et comportements identiques, voir CA5, CA6.
 - **Cookie** : `httpOnly`, `SameSite=Lax`, `Secure` dès que l'application est servie en HTTPS (hors développement local).
-- **Rate limiting** non inclus (usage local) ; à ouvrir en tâche beads si l'app est exposée sur Internet.
+- **Rate limiting** inclus (ADR 0007 §11) : par IP, `X-Real-IP` cru seulement depuis un proxy de confiance (`AUTH_TRUSTED_PROXIES`).
+- **LIMITE ACCEPTÉE (`a-confirmer`)** : l'inscription ouverte sans vérification d'e-mail permet l'énumération de comptes (200 + cookie pour un e-mail libre, 422 pour un e-mail pris) ; compensée par la limitation de débit par IP (ADR 0007 §14).
+- **Routes `/auth` exposées** : sign-up/email, sign-in/email, sign-out, get-session ; le reste répond 404 ; les corps de succès ne contiennent que id, e-mail, nom.
 - **Réglages par défaut** : valeurs de la table `user_settings` (rgv.4, PRD §5.1) ; fuseau et jour de bilan modifiables ensuite via `/me/settings`.
 - `users` est la table Better Auth (ADR 0004) ; le « nom » est demandé à l'inscription.
 - Routes d'authentification publiques, exposées sous `/api` par le proxy comme le reste (ADR 0005 §5).
