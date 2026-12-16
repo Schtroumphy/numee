@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>numee-rgv.10 — CI locale et Playwright</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:18px/1.5 system-ui;background:#faf6ee;color:#4a443d}
+section{display:none;min-height:100vh;box-sizing:border-box;padding:3rem 4rem}
+section.on{display:block}h1,h2{color:#5f7f5a}.card{background:#fff;border-radius:12px;padding:1rem 1.5rem}
+nav{position:fixed;bottom:1rem;right:1.5rem;font-size:.85rem;color:#8a8278}
+li{margin:.3rem 0}code{background:#fff;padding:0 .25rem;border-radius:4px}
+</style></head><body>
+<section class="on"><h1>numee-rgv.10 · CI locale et Playwright</h1><p>2026-12-16 · branche <code>feature/numee-rgv.10-ci-playwright</code> · <a href="../../specs/numee-rgv.10.md">spec</a> · <a href="../../adr/0009-ci-locale-et-e2e.md">ADR 0009</a></p><p>Epic 0 · Socle P0. Tâche d'outillage : aucun écran nouveau.</p></section>
+
+<section><h2>Le besoin</h2>
+<p>En tant que développeuse de Numee, je veux une seule commande qui vérifie tout le projet, pour savoir de façon fiable, sans CI distante, si mon travail est livrable.</p>
+<ul>
+<li>CA1 : <code>pnpm ci:local</code> enchaîne lint, typecheck, unitaires, intégration, e2e et affiche un récapitulatif (étape, résultat, durée).</li>
+<li>CA2 : échec rapide, code de sortie fiable, jamais « vert » sans test réellement exécuté.</li>
+<li>CA3 : Docker ou <code>.env</code> manquant : échec tôt, message français.</li>
+<li>CA4 : intégration sur base dédiée, relançable.</li>
+<li>CA5 : pile e2e isolée (base, API, web, ports), démarrée et arrêtée automatiquement.</li>
+<li>CA6 : parcours d'authentification par l'interface, sélecteurs accessibles.</li>
+<li>CA7 : données nettoyées, tests indépendants (e-mail unique par test).</li>
+<li>CA8 : traces conservées dans un dossier ignoré par git, aucun processus résiduel.</li>
+</ul></section>
+
+<section><h2>Ce qui a changé</h2><div class="card">
+<p><b>Avant</b> : pas de <code>test:e2e</code>, <code>e2e/</code> était un squelette sans Playwright, <code>check</code> ne lançait ni tests de paquets ni intégration, <code>test:int</code> échouait avec un message technique sans Docker.</p>
+<p><b>Après</b> :</p>
+<ul>
+<li><code>pnpm ci:local</code> (options <code>--sans-docker</code>, <code>--sans-e2e</code>) ; ordre : <code>check</code> (typecheck, lint, format, tests des outils), <code>test</code> (unitaires), préparation de la base, <code>test:int</code>, <code>test:e2e</code>.</li>
+<li><code>pnpm test:e2e</code> : orchestrateur <code>tools/e2e.mjs</code>. <code>pnpm e2e:install</code> : téléchargement explicite de Chromium.</li>
+<li><code>pnpm test:int</code> devient un wrapper (<code>tools/test-int.mjs</code>) qui vérifie <code>.env</code> et Docker.</li>
+<li>Nouvelles variables <code>.env.example</code> : <code>E2E_API_PORT=3100</code>, <code>E2E_WEB_PORT=5273</code>, <code>E2E_DATABASE_URL</code> (facultative).</li>
+<li>Artefacts <code>e2e/test-results</code>, <code>playwright-report</code>, <code>logs</code> ignorés par git, Prettier et ESLint.</li>
+</ul></div></section>
+
+<section><h2>Architecture</h2>
+<pre class="mermaid">flowchart LR
+  CI[pnpm ci:local] --> S1[check]
+  S1 --> S2[test unitaires]
+  S2 --> S3[base : up -d --wait db]
+  S3 --> S4[test:int]
+  S4 --> S5[test:e2e]
+  S5 --> E[tools/e2e.mjs]
+  E --> DB[(numee_e2e)]
+  E --> API[API :3100]
+  E --> WEB[vite preview :5273]
+  E --> PW[Playwright + axe]
+  PW --> WEB
+  WEB -->|proxy /api| API
+  API --> DB
+  Lib[tools/lib : ci, e2e, proc, signals, once] -.logique pure testée.-> CI
+  Lib -.-> E</pre></section>
+
+<section><h2>Flux</h2>
+<pre class="mermaid">sequenceDiagram
+  participant D as Développeuse
+  participant E as tools/e2e.mjs
+  participant PG as Postgres Docker
+  participant A as API :3100
+  participant W as Web :5273
+  participant P as Playwright
+  D->>E: pnpm test:e2e
+  E->>E: .env, Docker, Chromium, ports libres
+  E->>PG: DROP puis CREATE numee_e2e, migrations
+  E->>A: démarrage (groupe de processus), attente /health
+  E->>W: vite build puis preview, attente /api/health
+  E->>P: lancement des tests
+  P->>W: parcours par l'interface
+  P-->>E: code de sortie
+  E->>A: arrêt du groupe
+  E->>W: arrêt du groupe
+  E->>PG: DROP DATABASE numee_e2e
+  E-->>D: code de sortie
+  Note over D,E: SIGINT, SIGTERM, SIGHUP : même nettoyage, une seule fois</pre></section>
+
+<section><h2>Données</h2><div class="card"><p>Aucun changement de schéma applicatif. Seule nouveauté : la base <code>numee_e2e</code>, créée dans le Postgres de dev, migrée, puis supprimée à chaque exécution.</p></div>
+<pre class="mermaid">erDiagram
+  POSTGRES ||--o{ NUMEE : dev
+  POSTGRES ||--o{ NUMEE_TEST : integration
+  POSTGRES ||--o{ NUMEE_E2E : "recréée puis supprimée à chaque run"</pre></section>
+
+<section><h2>⚠️ Points critiques</h2><ul>
+<li><b>Gardes</b> : la base e2e doit finir par <code>_e2e</code> (<code>[a-z0-9_]+</code>) ; la cible (hôte, port, utilisateur, paramètres de l'URL) est contrôlée avant le DROP. Un port occupé est refusé, jamais réutilisé.</li>
+<li><b>Mode strict</b> : « aucun test prouvé = échec » (zéro test, « No test files found », suite entièrement ignorée, comptage illisible).</li>
+<li><b>Signaux</b> : sur INT/TERM/HUP, nettoyage mémorisé exécuté une fois, un seul signal relayé au groupe de l'étape, psql de nettoyage à l'abri du signal relayé.</li>
+<li><b>Dépendances épinglées</b> : Playwright 1.66.0, @axe-core/playwright 4.14.1. Chromium via <code>pnpm e2e:install</code> (réseau, environ 380 Mo), pas de postinstall.</li>
+<li><b>Non couvert en réel</b> : <code>describeProbeFailure</code> (pnpm absent du PATH) ; le mode strict sur la sortie réelle de <code>test:int</code>.</li>
+<li><b>Limites</b> : pas de CI distante ni de hook pre-push ; Windows non géré (groupes de processus POSIX) ; e2e sur <code>vite preview</code> et non nginx (fidélité partielle, <code>deploy:local</code> garde cette sonde).</li>
+<li>Limitation de débit contournée côté e2e par <code>AUTH_RATE_LIMIT_MAX=1000</code> ; le 429 reste couvert en intégration.</li>
+</ul></section>
+
+<section><h2>Tests</h2><ul>
+<li>Vérifié en réel : <code>pnpm ci:local</code> sort avec le code 0.</li>
+<li>Unitaires : 528.</li>
+<li>Tests des outils : 204.</li>
+<li>Intégration : 119.</li>
+<li>E2E Playwright : 7 (5 parcours d'authentification + 2 audits axe sur /connexion et /inscription, 0 violation).</li>
+<li>Arrêt vérifié en réel : SIGINT, SIGTERM et SIGHUP sur <code>ci:local</code> : base supprimée, ports libres, aucun processus orphelin.</li>
+</ul></section>
+
+<section><h2>Décisions</h2><ul>
+<li><a href="../../adr/0009-ci-locale-et-e2e.md">ADR 0009 · CI locale et tests e2e Playwright</a> (accepté) : processus hôte, base <code>numee_e2e</code>, orchestration par script plutôt que <code>webServer</code> Playwright, <code>vite preview</code>, installation explicite du navigateur, échec rapide, mode strict.</li>
+<li>Écartés : projet compose complet, <code>reuseExistingServer</code>, <code>vite dev</code>, seeding SQL, postinstall, pre-push.</li>
+</ul></section>
+
+<section><h2>Et ensuite</h2><ul>
+<li><b>numee-rgv.11</b> · Documentation vivante du Socle et index docs (P2), débloquée par cette tâche.</li>
+<li>Évolutions possibles notées dans l'ADR : <code>pnpm test:e2e:stack</code> (projet compose avec nginx), parcours e2e des futures fonctionnalités.</li>
+</ul></section>
+<nav id="n"></nav>
+<script type="module">
+import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});
+const s=[...document.querySelectorAll('section')];let i=0;
+const go=k=>{i=Math.max(0,Math.min(s.length-1,k));s.forEach((e,j)=>e.classList.toggle('on',j===i));n.textContent=`${i+1} / ${s.length} · ← →`};
+addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key))go(i+1);if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);if(e.key==='Home')go(0);if(e.key==='End')go(s.length-1)});go(0);
+</script></body></html>

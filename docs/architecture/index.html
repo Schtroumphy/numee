@@ -131,5 +131,21 @@ flowchart LR
   S -->|user.id différent| Purge
   Tok[--color-error violet] -.erreurs de formulaire.-> Form
 </pre>
+<h2>CI locale et tests de bout en bout (numee-rgv.10)</h2>
+<p><code>pnpm ci:local</code> enchaîne, avec échec rapide : <code>check</code> (typecheck, lint, format, tests des outils), <code>test</code> (unitaires), préparation de la base (<code>up -d --wait db</code>), <code>test:int</code>, <code>test:e2e</code>. Mode strict : une étape dont aucun test n'est prouvé exécuté est en échec. <code>tools/e2e.mjs</code> orchestre la pile e2e : base dédiée <code>numee_e2e</code> (garde : nom en <code>_e2e</code> et cible vérifiée, recréée puis supprimée à chaque run), API sur le port 3100, web (<code>vite build</code> puis <code>vite preview</code>) sur 5273, ports occupés refusés. Sur SIGINT, SIGTERM et SIGHUP, le nettoyage s'exécute une seule fois et le signal est relayé au groupe de processus de l'étape. Limites : <code>vite preview</code> et non nginx, pas de CI distante, Windows non géré. Voir <a href="../adr/0009-ci-locale-et-e2e.md">ADR 0009</a> et <a href="../increments/numee-rgv.10-ci-playwright/index.html">l'incrément</a>.</p>
+<pre class="mermaid">
+flowchart LR
+  CI[pnpm ci:local] --> C1[check] --> C2[test unitaires] --> C3[base db] --> C4[test:int · numee_test] --> C5[test:e2e]
+  C5 --> E[tools/e2e.mjs]
+  E -->|garde _e2e, DROP/CREATE, migrations| DB[(numee_e2e)]
+  E -->|groupe de processus| Api[API :3100]
+  E -->|build + preview| Web[web :5273]
+  Web -->|proxy /api| Api
+  Api --> DB
+  E --> PW[Playwright + axe]
+  PW --> Web
+  Sig[SIGINT · SIGTERM · SIGHUP] -->|relais au groupe, nettoyage unique| E
+  E -->|fin : arrêt + DROP| DB
+</pre>
 <script type="module">import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});</script>
 </body></html>

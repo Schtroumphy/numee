@@ -1,5 +1,5 @@
 # Alias minces : toute la logique est dans les scripts pnpm.
-.PHONY: env dev deploy backup restore docs
+.PHONY: env dev deploy backup restore docs ci
 
 env:
 	cp -n .env.example .env
@@ -18,3 +18,6 @@ restore:
 
 docs:
 	pnpm docs:serve
+
+ci:
+	pnpm ci:local

@@ -11,7 +11,7 @@ Arborescence : `apps/web`, `apps/api`, `packages/{domain,shared,db}`, `e2e/`, `d
 
 ## Commandes (disponibles une fois le Socle livré)
 
-`pnpm dev` · `pnpm db:migrate` · `pnpm db:seed` · `pnpm test` · `pnpm test:int` · `pnpm test:e2e` · `pnpm deploy:local` · `pnpm db:backup` / `db:restore` · `pnpm docs:serve`
+`pnpm dev` · `pnpm db:migrate` · `pnpm db:seed` · `pnpm test` · `pnpm test:int` · `pnpm e2e:install` (une fois) · `pnpm test:e2e` · `pnpm ci:local` (check + test + test:int + test:e2e, `--sans-docker` / `--sans-e2e`) · `pnpm deploy:local` · `pnpm db:backup` / `db:restore` · `pnpm docs:serve`
 
 ## Process de développement (PRD §10.5)
 
