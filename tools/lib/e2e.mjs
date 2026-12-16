@@ -1,5 +1,7 @@
 // Logique pure de la pile e2e (ADR 0009) : aucune entrée/sortie, testable sans Docker ni réseau.
 
+import { randomBytes } from 'node:crypto';
+
 export const DEFAULT_E2E_API_PORT = 3100;
 export const DEFAULT_E2E_WEB_PORT = 5273;
 export const E2E_DATABASE_NAME = 'numee_e2e';
@@ -18,7 +20,7 @@ const DEFAULT_DEV_PORTS = { API_PORT: 3000, WEB_PORT: 5173, POSTGRES_PORT: 5432 
  */
 function readPort(env, name, fallback) {
   const raw = env[name]?.trim();
-  if (raw === undefined || raw === '') return fallback;
+  if (raw === undefined) return fallback;
   const port = Number(raw);
   if (!/^\d+$/.test(raw) || !Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`${name} doit être un port valide (1 à 65535), valeur reçue : « ${raw} ».`);
@@ -150,10 +152,12 @@ export function buildPsqlArgs(config, sql) {
 /**
  * Environnement explicite de l'API e2e (aucun héritage des variables de dev).
  * @param {{ apiPort: number, webPort: number, databaseUrl: string }} config
- * @param {string} secret secret Better Auth aléatoire (>= 32 caractères)
+ * @param {Record<string, string | undefined>} [_parentEnv] environnement parent : volontairement ignoré (aucun héritage)
+ * @param {string} [secret] secret Better Auth ; par défaut aléatoire (64 caractères) à chaque appel
  * @returns {Record<string, string>}
  */
-export function buildApiEnv(config, secret) {
+export function buildApiEnv(config, _parentEnv = {}, secret = randomBytes(32).toString('hex')) {
+  void _parentEnv;
   return {
     DATABASE_URL: config.databaseUrl,
     API_PORT: String(config.apiPort),
@@ -172,7 +176,8 @@ export function buildApiEnv(config, secret) {
  * @param {{ apiPort: number, webPort: number }} config
  * @returns {Record<string, string>}
  */
-export function buildWebEnv(config) {
+export function buildWebEnv(config, _parentEnv = {}) {
+  void _parentEnv;
   return { API_PORT: String(config.apiPort), WEB_PORT: String(config.webPort) };
 }
 
@@ -205,50 +210,52 @@ export function pickBaseEnv(env) {
 /**
  * Décide si les ports e2e sont libres. Jamais de réutilisation d'un serveur existant.
  * @param {{ apiPort: number, webPort: number, busy: Iterable<number> }} input `busy` : ports déjà en écoute
- * @returns {{ ok: true } | { ok: false, message: string }}
+ * @returns {{ outcome: 'ok' } | { outcome: 'failed', message: string }}
  */
 export function decidePorts({ apiPort, webPort, busy }) {
   const taken = new Set(busy);
   if (taken.has(apiPort)) {
     return {
-      ok: false,
+      outcome: 'failed',
       message: `Le port ${apiPort} est déjà utilisé. Changez E2E_API_PORT dans .env ou libérez le port.`,
     };
   }
   if (taken.has(webPort)) {
     return {
-      ok: false,
+      outcome: 'failed',
       message: `Le port ${webPort} est déjà utilisé. Changez E2E_WEB_PORT dans .env ou libérez le port.`,
     };
   }
-  return { ok: true };
+  return { outcome: 'ok' };
 }
 
 /**
- * Extrait les dossiers d'installation de la sortie de `playwright install --dry-run`.
+ * Extrait de la sortie de `playwright install --dry-run` les dossiers d'installation et
+ * signale ceux qui n'existent pas.
  * @param {string} output
- * @returns {string[]}
+ * @param {(path: string) => boolean} exists
+ * @returns {{ locations: string[], missing: string[] }}
  */
-export function parseBrowserDryRun(output) {
+export function parseBrowserDryRun(output, exists) {
   const locations = [];
   for (const line of output.split(/\r?\n/)) {
     const match = /^\s*Install location:\s*(.+?)\s*$/.exec(line);
     if (match) locations.push(match[1]);
   }
-  return locations;
+  return { locations, missing: locations.filter((location) => !exists(location)) };
 }
 
 /**
- * Décide si le navigateur est installé : tous les dossiers listés doivent exister.
- * Une liste vide (sortie illisible) est traitée comme « à installer ».
- * @param {string[]} locations
- * @param {(path: string) => boolean} exists
- * @returns {{ installed: boolean, missing: string[] }}
+ * Décide si le navigateur est installé. Une liste vide (sortie illisible) est traitée comme absente.
+ * @param {{ locations: string[], missing: string[] }} parsed
+ * @returns {{ outcome: 'ok' } | { outcome: 'failed', message: string }}
  */
-export function decideBrowser(locations, exists) {
-  if (locations.length === 0) return { installed: false, missing: [] };
-  const missing = locations.filter((location) => !exists(location));
-  return { installed: missing.length === 0, missing };
+export function decideBrowser({ locations, missing }) {
+  if (locations.length > 0 && missing.length === 0) return { outcome: 'ok' };
+  return {
+    outcome: 'failed',
+    message: `Le navigateur Chromium de Playwright n'est pas installé. ${E2E_INSTALL_HINT}`,
+  };
 }
 
 /**
