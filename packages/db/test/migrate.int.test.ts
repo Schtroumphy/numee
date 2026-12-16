@@ -57,6 +57,21 @@ describe('migrations (CA1, CA2)', () => {
     expect(names).toEqual(expect.arrayContaining(['users', 'user_settings']));
   });
 
+  it('CA1 · tables life_domains et annual_goals existent (xt2.1)', async () => {
+    const rows = await q(
+      pool,
+      `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1`,
+    );
+    expect(rows.map((r) => r.table_name)).toEqual(
+      expect.arrayContaining(['life_domains', 'annual_goals']),
+    );
+  });
+
+  it('CA2 · le journal compte les 7 migrations (0000 à 0006)', async () => {
+    const rows = await q(pool, 'SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations');
+    expect(rows[0]?.n).toBe(7);
+  });
+
   it('CA1 · contraintes : clés primaires, FK cascade, unicité user_id, CHECK', async () => {
     const rows = await q(
       pool,
@@ -123,7 +138,7 @@ describe('migrations (CA1, CA2)', () => {
       );
       await fresh.end();
       expect(rows.map((r) => r.table_name)).toEqual(
-        expect.arrayContaining(['users', 'user_settings']),
+        expect.arrayContaining(['users', 'user_settings', 'life_domains', 'annual_goals']),
       );
     } finally {
       const cleanup = createTestPool(urlForDatabase(testDatabaseUrl(), testDbName()));

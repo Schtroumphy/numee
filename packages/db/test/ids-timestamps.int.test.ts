@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { eq } from 'drizzle-orm';
-import { users, userSettings } from '../src/schema/index';
+import { annualGoals, lifeDomains, users, userSettings } from '../src/schema/index';
 import { cleanData, createTestDb, createTestPool, q } from './helpers';
 
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -34,6 +34,24 @@ describe('identifiants et horodatages (CA3)', () => {
     expect(s?.id).toMatch(UUID_V7);
     expect(s?.id).not.toBe(u?.id);
     expect(s?.createdAt).toBeInstanceOf(Date);
+  });
+
+  it('CA3 · life_domains et annual_goals : id UUID v7, dates renseignées', async () => {
+    const [u] = await db.insert(users).values({ email: 'ids3@example.fr' }).returning();
+    const [d] = await db
+      .insert(lifeDomains)
+      .values({ userId: u!.id, name: 'Santé', position: 0 })
+      .returning();
+    const [g] = await db
+      .insert(annualGoals)
+      .values({ userId: u!.id, domainId: d!.id, year: 2026, title: 'Courir' })
+      .returning();
+    for (const row of [d, g]) {
+      expect(row?.id).toMatch(UUID_V7);
+      expect(row?.createdAt).toBeInstanceOf(Date);
+      expect(row?.updatedAt).toBeInstanceOf(Date);
+    }
+    expect(d?.id).not.toBe(g?.id);
   });
 
   it('CA3 · users : updated_at augmente après UPDATE, created_at inchangé', async () => {

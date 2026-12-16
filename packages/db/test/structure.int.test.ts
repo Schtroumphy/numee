@@ -27,7 +27,15 @@ afterAll(async () => {
 describe('garde-fou de structure (CA3, CA4, CA8)', () => {
   it('le schéma public contient au moins users et user_settings', () => {
     expect(tables).toEqual(
-      expect.arrayContaining(['users', 'user_settings', 'session', 'account', 'verification']),
+      expect.arrayContaining([
+        'users',
+        'user_settings',
+        'session',
+        'account',
+        'verification',
+        'life_domains',
+        'annual_goals',
+      ]),
     );
   });
 

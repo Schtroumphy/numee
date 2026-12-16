@@ -163,5 +163,34 @@ flowchart LR
   Lint -.garde.-> Mv
   Mv -.à venir.-> Cons[k4g.7 jauge · k6b.6 mois]
 </pre>
+<h2>Schéma de l'année (numee-xt2.1)</h2>
+<p>Tables <code>life_domains</code> et <code>annual_goals</code> (migrations 0004 à 0006). La FK composite <code>(user_id, domain_id)</code> vers <code>life_domains (user_id, id)</code> est en <code>RESTRICT</code> : un objectif ne peut ni viser le domaine d'une autre utilisatrice, ni survivre à la suppression de son domaine ; la suppression du compte cascade sur les deux tables. Les mutations de domaines (création, suppression, réordonnancement, domaines par défaut, seed) sont sérialisées par un verrou consultatif transactionnel par utilisatrice. Les repositories <code>lifeDomains</code> et <code>annualGoals</code> filtrent par <code>user_id</code>. Les images sont stockées sur disque dans le volume <code>uploads</code> (<code>UPLOADS_DIR</code>), seul un chemin relatif à grammaire sûre (CHECK SQL identique à <code>isSafeUploadRelativePath</code>) est en base. Limites : liens symboliques non résolus, fichiers d'un compte supprimé non purgés (xt2.3), volume absent de <code>db:backup</code> (numee-c9g.2). Voir <a href="../adr/0011-schema-annee.md">ADR 0011</a> et <a href="../increments/numee-xt2.1-schema-annee/index.html">l'incrément</a>.</p>
+<pre class="mermaid">
+erDiagram
+  users ||--o{ life_domains : "CASCADE"
+  users ||--o{ annual_goals : "CASCADE"
+  life_domains ||--o{ annual_goals : "FK composite (user_id, domain_id) RESTRICT"
+  life_domains { uuid id PK
+    uuid user_id FK
+    text name
+    text emoji
+    int position }
+  annual_goals { uuid id PK
+    uuid user_id FK
+    smallint year
+    uuid domain_id FK
+    text title
+    smallint progress
+    text image_path
+    text status }
+</pre>
+<pre class="mermaid">
+flowchart LR
+  Repo[repositories lifeDomains / annualGoals] -->|pg_advisory_xact_lock par utilisatrice| PG[(PostgreSQL 16)]
+  Repo -->|setImage : préfixe userId/ + grammaire| Path[uploads/paths.ts · resolveUploadPath]
+  Path -->|chemin relatif| Vol[(volume uploads · UPLOADS_DIR)]
+  Seed[db:seed] -->|même verrou| PG
+  Env[env.ts] -->|mkdir + accès écriture au démarrage| Vol
+</pre>
 <script type="module">import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});</script>
 </body></html>

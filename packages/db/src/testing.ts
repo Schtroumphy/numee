@@ -45,11 +45,13 @@ export function createTestDb(pool: pg.Pool) {
   return drizzle(pool, { schema });
 }
 
-/** Vide les données (pas le schéma) : tables d'auth et réglages d'abord, puis les utilisateurs. */
+/** Vide les données (pas le schéma) : tables d'auth, objectifs, domaines et réglages d'abord, puis les utilisateurs. */
 export async function cleanData(pool: pg.Pool): Promise<void> {
   await pool.query('DELETE FROM session');
   await pool.query('DELETE FROM account');
   await pool.query('DELETE FROM verification');
+  await pool.query('DELETE FROM annual_goals');
+  await pool.query('DELETE FROM life_domains');
   await pool.query('DELETE FROM user_settings');
   await pool.query('DELETE FROM users');
 }

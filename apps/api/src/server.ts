@@ -3,9 +3,11 @@ import { buildApp } from './app.js';
 import { createAuth } from './auth/auth.js';
 import { createSessionResolver } from './auth/resolve-session.js';
 import { parseEnv } from './env.js';
+import { ensureUploadsDir } from './uploads/ensure-dir.js';
 
 async function main(): Promise<void> {
   const env = parseEnv();
+  await ensureUploadsDir(env.UPLOADS_DIR);
   const { db, close } = createDb(env.DATABASE_URL);
   const auth = createAuth({ db, env });
   const app = await buildApp({

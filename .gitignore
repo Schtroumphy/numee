@@ -20,7 +20,7 @@ coverage/
 
 # Sauvegardes de base
 backups/
-uploads/
+/uploads/
 
 # Artefacts Playwright (pnpm test:e2e)
 e2e/test-results/
