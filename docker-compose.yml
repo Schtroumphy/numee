@@ -32,6 +32,9 @@ services:
       UPLOADS_DIR: /data/uploads
       BETTER_AUTH_SECRET: '${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant : copiez .env.example en .env}'
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:5173}
+      AUTH_TRUSTED_ORIGINS: ${AUTH_TRUSTED_ORIGINS:-}
+      AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-5}
+      AUTH_RATE_LIMIT_WINDOW_S: ${AUTH_RATE_LIMIT_WINDOW_S:-60}
       ICAL_ENCRYPTION_KEY: '${ICAL_ENCRYPTION_KEY:?ICAL_ENCRYPTION_KEY manquant : copiez .env.example en .env}'
     healthcheck:
       # Pas de curl dans l'image slim : fetch natif de Node.
