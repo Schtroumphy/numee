@@ -1,4 +1,5 @@
 import type { Database } from '@numee/db';
+import { createLifeDomainsRepository } from './life-domains.js';
 import { createUserSettingsRepository } from './user-settings.js';
 
 /**
@@ -9,7 +10,10 @@ export function createRepositories(db: Database, userId: string) {
   if (typeof userId !== 'string' || userId === '') {
     throw new Error('createRepositories : un utilisateur courant est requis.');
   }
-  return { userSettings: createUserSettingsRepository(db, userId) };
+  return {
+    userSettings: createUserSettingsRepository(db, userId),
+    lifeDomains: createLifeDomainsRepository(db, userId),
+  };
 }
 
 export type Repositories = ReturnType<typeof createRepositories>;

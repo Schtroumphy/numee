@@ -13,6 +13,7 @@
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
     "@numee/db": "workspace:*",
+    "@numee/domain": "workspace:*",
     "@numee/shared": "workspace:*",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
