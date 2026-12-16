@@ -1,0 +1,10 @@
+# Surcharge de développement (chargée automatiquement par docker compose).
+# Publie la base sur l'hôte et ne lance que db par défaut ; api et web demandent --profile app.
+services:
+  db:
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+  api:
+    profiles: [app]
+  web:
+    profiles: [app]
