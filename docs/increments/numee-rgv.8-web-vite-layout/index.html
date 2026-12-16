@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>numee-rgv.8 — apps/web : Vite, tokens, layout</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:18px/1.5 system-ui;background:#faf6ee;color:#4a443d}
+section{display:none;min-height:100vh;box-sizing:border-box;padding:3rem 4rem}
+section.on{display:block}h1,h2{color:#5f7f5a}.card{background:#fff;border-radius:12px;padding:1rem 1.5rem}
+nav{position:fixed;bottom:1rem;right:1.5rem;font-size:.85rem;color:#8a8278}
+</style></head><body>
+<section class="on"><h1>numee-rgv.8 · apps/web : Vite, React Router, TanStack Query, Tailwind, tokens, layout</h1>
+<p>2026-12-16 · branche <code>feature/numee-rgv.8-web-vite-layout</code> · <a href="../../specs/numee-rgv.8.md">spec</a> · <a href="../../specs/numee-rgv.8-plan.md">plan</a> · <a href="../../adr/0006-front-tailwind-tokens-i18n-a11y.md">ADR 0006</a></p>
+<p>Epic 0 · Socle P0. Labels : a-confirmer, design, socle, web.</p></section>
+
+<section><h2>Le besoin</h2>
+<p>En tant qu'utilisatrice, je veux une application avec barre latérale (Aujourd'hui, Semaine, Mois, Année, Suivi), zone principale à deux colonnes et panneau droit contextuel, en style crème / vert sauge, pour naviguer facilement, au clavier aussi.</p>
+<ul>
+<li>CA1 : cinq entrées dans l'ordre, accueil = Aujourd'hui.</li>
+<li>CA2 : clic ou clavier change l'adresse ; seule l'entrée courante est active (<code>aria-current</code>).</li>
+<li>CA3 : deux colonnes et panneau droit sur chaque page, sidebar toujours là.</li>
+<li>CA4 : page « introuvable » en français dans le même layout.</li>
+<li>CA5 : aucune couleur en dur hors du fichier de thème (test automatisé) ; tokens charge et frigo exposés, non utilisés par la navigation.</li>
+<li>CA6 : tous les textes viennent du module centralisé.</li>
+<li>CA7 : premier arrêt clavier = lien d'évitement ; focus visible partout.</li>
+<li>CA8 : paires de tokens à au moins 4,5:1 ; audit axe sans violation.</li>
+</ul></section>
+
+<section><h2>Ce qui a changé</h2><div class="card">
+<p><strong>Avant</strong> : <code>apps/web</code> n'était qu'un squelette ; l'image web Docker n'avait jamais été validée.</p>
+<p><strong>Après</strong> :</p>
+<ul>
+<li>Application Vite 8 / React 19 / <code>react-router</code> 8 (mode library) / TanStack Query 5 / Tailwind 4 CSS-first.</li>
+<li>Routes <code>/aujourdhui</code>, <code>/semaine</code>, <code>/mois</code>, <code>/annee</code>, <code>/suivi</code> (pages « Cette section arrive bientôt. »), <code>/</code> redirige vers Aujourd'hui, <code>*</code> = introuvable.</li>
+<li>Layout : <code>AppLayout</code> (sidebar fixe et défilable, lien d'évitement, <code>PageLayout</code> deux colonnes, <code>RightPanel</code>) et indicateur <code>HealthStatus</code> via <code>useHealth</code> sur <code>/api/health</code>.</li>
+<li><code>theme/tokens.css</code> : unique <code>@theme</code> ; textes dans <code>i18n/fr.ts</code>.</li>
+<li>Client API avec délai maximal de 10 s.</li>
+<li>Image web : nginx avec proxy <code>/api</code>, 404 sur assets manquants, <code>index.html</code> non cacheable ; <code>deploy:local</code> sonde <code>/</code> et <code>/api/health</code>.</li>
+</ul>
+<p>Aucune capture d'écran produite. Palette par défaut à confronter à la maquette (label <code>a-confirmer</code>).</p></div></section>
+
+<section><h2>Architecture</h2><pre class="mermaid">flowchart LR
+  Main[main.tsx] --> Router[createBrowserRouter · routes.ts]
+  Router --> Layout[AppLayout]
+  Layout --> Skip[SkipLink]
+  Layout --> Side[Sidebar]
+  Layout --> Page[PageLayout 2 colonnes + RightPanel]
+  Layout --> Health[HealthStatus · useHealth · TanStack Query]
+  Side --> I18n[i18n/fr.ts · t]
+  Page --> I18n
+  Tokens[theme/tokens.css · @theme] --> TW[Tailwind 4 classes sémantiques]
+  TW --> Layout
+  Health -->|/api/health| Proxy[proxy Vite dev ou nginx]
+  Proxy -->|retire /api| API[apps/api]</pre></section>
+
+<section><h2>Flux</h2><pre class="mermaid">sequenceDiagram
+  actor U as Utilisatrice
+  participant R as Router
+  participant L as AppLayout
+  participant H as useHealth
+  participant N as nginx ou proxy Vite
+  participant A as API Fastify
+  U->>R: ouvre /
+  R-->>U: redirection vers /aujourdhui
+  R->>L: rend layout et page Aujourd'hui
+  L->>H: HealthStatus
+  H->>N: GET /api/health (10 s max)
+  N->>A: GET /health
+  A-->>H: 200 JSON
+  H-->>L: état affiché
+  U->>L: Tab : lien d'évitement, focus sur main</pre></section>
+
+<section><h2>Données</h2><p>Aucun changement de schéma. Le front ne lit que <code>/api/health</code>.</p></section>
+
+<section><h2>⚠️ Points critiques</h2><ul>
+<li><strong>Palette par défaut</strong> : maquette inaccessible aux agents ; couleurs choisies avec contraste AA vérifié, à confronter à la maquette (label <code>a-confirmer</code>). Le remplacement ne touche que <code>tokens.css</code> et <code>fr.ts</code>.</li>
+<li>Décisions par défaut : accueil = Aujourd'hui, libellés sans emoji, desktop uniquement, pas de mode sombre.</li>
+<li><strong>Nits restants</strong> (auto-revue) :
+<ul>
+<li>retry de <code>useHealth</code> : environ 21 s avant « hors ligne » ;</li>
+<li><code>apiGet</code> ignore le signal d'annulation de TanStack Query ;</li>
+<li><code>/favicon.ico</code> servi en 200 HTML ;</li>
+<li>sonde <code>deploy-local</code> sans timeout ni retry sur 5xx ;</li>
+<li>clé de proxy Vite <code>/api</code> capte aussi <code>/apiary</code> ;</li>
+<li>règle ESLint couleurs plus étroite que le scan ;</li>
+<li><code>@types/node</code> global dans le tsconfig web.</li>
+</ul></li>
+<li><code>deploy:local</code> recrée <code>db</code> sans port 5432 publié : relancer <code>docker compose up -d --wait db</code> avant <code>test:int</code>.</li>
+<li>axe sous jsdom ne mesure pas le contraste rendu : couvert par le test de ratios sur les tokens ; vérification visuelle renvoyée à rgv.10.</li>
+</ul></section>
+
+<section><h2>Tests</h2><ul>
+<li>Unitaires : tools 95, shared 8, domain 2, db 16, api 10, web 185.</li>
+<li>Intégration : db 37 + api 31.</li>
+<li>E2E : non applicable (Playwright en rgv.10).</li>
+<li><code>deploy:local</code> : exit 0, sonde web (<code>/</code> 200, <code>/api/health</code> 200 via nginx).</li>
+<li>Garde-fous web : contraste WCAG des tokens, scan « aucune couleur en dur » (détecteur + ESLint), audit axe-core des pages, exhaustivité des textes, couverture des projets Vitest.</li>
+</ul></section>
+
+<section><h2>Décisions</h2><ul>
+<li><a href="../../adr/0006-front-tailwind-tokens-i18n-a11y.md">ADR 0006</a> : Tailwind 4 CSS-first et tokens uniques, textes FR centralisés sans bibliothèque i18n, axe-core direct, garde-fou couleurs à deux niveaux, proxy dev identique à nginx, routes en français.</li>
+<li>S'appuie sur l'<a href="../../adr/0005-api-fastify-session-et-repositories.md">ADR 0005</a> (<code>/api</code> retiré par nginx) et l'<a href="../../adr/0003-outillage-docker-scripts-node.md">ADR 0003</a>.</li>
+</ul></section>
+
+<section><h2>Et ensuite</h2><ul>
+<li>numee-rgv.9 : UI d'authentification, routes protégées (le layout racine l'accueillera).</li>
+<li>numee-rgv.10 : CI locale et Playwright.</li>
+<li>Confronter la palette à la maquette ; écarts = tâche de correction.</li>
+</ul></section>
+<nav id="n"></nav>
+<script type="module">
+import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});
+const s=[...document.querySelectorAll('section')];let i=0;
+const go=k=>{i=Math.max(0,Math.min(s.length-1,k));s.forEach((e,j)=>e.classList.toggle('on',j===i));n.textContent=`${i+1} / ${s.length} · ← →`};
+addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key))go(i+1);if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);if(e.key==='Home')go(0);if(e.key==='End')go(s.length-1)});go(0);
+</script></body></html>
