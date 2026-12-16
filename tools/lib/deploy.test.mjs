@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideHealth, decideWebProbe } from './deploy.mjs';
+import { decideHealth, decideSecret, decideWebProbe } from './deploy.mjs';
 
 describe('decideHealth', () => {
   it('ignore quand api non déclarée', () => {
@@ -69,5 +69,22 @@ describe('decideWebProbe', () => {
     });
     expect(r.outcome).toBe('failed');
     expect(r.message).toContain('/api/health');
+  });
+});
+
+describe('decideSecret', () => {
+  it.each([undefined, '', '  ', 'change-me-dev-secret-0123456789abcdef'])(
+    'refuse le secret %j avec un message actionnable',
+    (value) => {
+      const result = decideSecret({ BETTER_AUTH_SECRET: value });
+      expect(result.ok).toBe(false);
+      expect(result.message).toContain('openssl rand -base64 32');
+    },
+  );
+
+  it('accepte un secret généré', () => {
+    expect(
+      decideSecret({ BETTER_AUTH_SECRET: 'aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dE3fG5hJ7k=' }),
+    ).toEqual({ ok: true });
   });
 });

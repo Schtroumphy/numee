@@ -51,3 +51,16 @@ export function decideWebProbe({ webDeclared, root, api }) {
   }
   return { outcome: 'ok' };
 }
+
+export const SECRET_PLACEHOLDER_MESSAGE =
+  'BETTER_AUTH_SECRET est encore la valeur factice de .env.example : elle est refusée en production. ' +
+  'Générez un secret avec « openssl rand -base64 32 » et placez-le dans .env, puis relancez.';
+
+/** Détecte un BETTER_AUTH_SECRET absent ou factice (`change-me-*`) avant le build (pur). */
+export function decideSecret(env = {}) {
+  const secret = String(env.BETTER_AUTH_SECRET ?? '').trim();
+  if (secret === '' || secret.startsWith('change-me-')) {
+    return { ok: false, message: SECRET_PLACEHOLDER_MESSAGE };
+  }
+  return { ok: true };
+}

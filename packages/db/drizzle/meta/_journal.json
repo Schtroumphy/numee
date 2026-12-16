@@ -15,6 +15,20 @@
       "when": 1797415205571,
       "tag": "0001_updated_at_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797418947303,
+      "tag": "0002_mute_maximus",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797418950904,
+      "tag": "0003_auth_updated_at_triggers",
+      "breakpoints": true
     }
   ]
 }
