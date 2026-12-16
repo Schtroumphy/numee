@@ -1,8 +1,8 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fr } from '../i18n/fr';
-import { mockHealthFetch, renderApp } from '../test/render';
+import { renderApp } from '../test/render';
 
 const NAV = [
   { name: /^Aujourd.hui$/, path: '/aujourdhui', title: /Aujourd.hui/ },
@@ -12,9 +12,6 @@ const NAV = [
   { name: /^Suivi$/, path: '/suivi', title: /Suivi/ },
 ] as const;
 
-beforeEach(() => {
-  mockHealthFetch();
-});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
