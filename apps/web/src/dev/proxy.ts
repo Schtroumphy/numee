@@ -22,10 +22,29 @@ export function resolvePorts(env: DevEnv): DevPorts {
   };
 }
 
+/** Partie utilisée du serveur proxy de Vite (http-proxy) : évite une dépendance de types. */
+export interface ProxyServerLike {
+  on(
+    event: 'proxyReq',
+    listener: (
+      proxyReq: { setHeader(name: string, value: string): void },
+      req: { socket: { remoteAddress?: string | undefined } },
+    ) => void,
+  ): unknown;
+}
+
 export interface ProxyEntry {
   readonly target: string;
   readonly changeOrigin: boolean;
   readonly rewrite: (path: string) => string;
+  readonly configure: (proxy: ProxyServerLike) => void;
+}
+
+/** Comme nginx : pose `X-Real-IP` avec l'adresse de la connexion, en écrasant toute valeur du client. */
+export function setRealIp(proxy: ProxyServerLike): void {
+  proxy.on('proxyReq', (proxyReq, req) => {
+    proxyReq.setHeader('x-real-ip', req.socket.remoteAddress ?? '127.0.0.1');
+  });
 }
 
 /**
@@ -39,6 +58,7 @@ export function buildProxy(env: DevEnv): Record<string, ProxyEntry> {
       target: `http://localhost:${apiPort}`,
       changeOrigin: true,
       rewrite: (path) => path.replace(/^\/api/, ''),
+      configure: setRealIp,
     },
   };
 }

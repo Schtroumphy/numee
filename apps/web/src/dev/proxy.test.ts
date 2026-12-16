@@ -32,4 +32,21 @@ describe('buildProxy', () => {
     expect(proxy?.rewrite('/api/health')).toBe('/health');
     expect(proxy?.rewrite('/api/me/settings')).toBe('/me/settings');
   });
+
+  it('pose X-Real-IP depuis la connexion, en écrasant la valeur du client', () => {
+    const headers = new Map<string, string>();
+    let listener: ((req: unknown, incoming: unknown) => void) | undefined;
+    buildProxy({})['/api']?.configure({
+      on: (_event, fn) => {
+        listener = fn as typeof listener;
+      },
+    });
+    listener?.(
+      { setHeader: (n: string, v: string) => headers.set(n, v) },
+      {
+        socket: { remoteAddress: '::1' },
+      },
+    );
+    expect(headers.get('x-real-ip')).toBe('::1');
+  });
 });

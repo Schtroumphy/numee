@@ -214,6 +214,8 @@ describe('Scripts pnpm et Makefile', () => {
     expect(tpl).toContain('proxy_pass $api_upstream;');
     expect(tpl).toContain('rewrite ^/api/(.*)$ /$1 break;');
     expect(tpl).toContain('proxy_set_header Host $http_host;');
+    // IP du client pour la limitation de débit de l'auth (ADR 0007 §11).
+    expect(tpl).toContain('proxy_set_header X-Real-IP $remote_addr;');
     expect(tpl).toContain('X-Forwarded-For');
     expect(tpl).toContain('X-Forwarded-Proto');
   });
