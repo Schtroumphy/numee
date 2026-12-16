@@ -11,8 +11,10 @@
     "test:int": "vitest run --config vitest.int.config.ts"
   },
   "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
     "@numee/db": "workspace:*",
     "@numee/shared": "workspace:*",
+    "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.8.0",
     "tsx": "^4.23.16",
