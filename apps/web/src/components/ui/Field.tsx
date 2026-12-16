@@ -1,7 +1,6 @@
 import { useId, useState, type InputHTMLAttributes, type Ref } from 'react';
 import { t } from '../../i18n';
-
-const ERROR_ICON = '⚠';
+import { ErrorIcon } from './ErrorIcon';
 
 export interface FieldProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -58,7 +57,7 @@ export function Field({ label, error, hint, inputRef, type = 'text', ...rest }: 
       ) : null}
       {error ? (
         <p id={errorId} className="flex items-start gap-2 text-sm font-medium text-error">
-          <span aria-hidden="true">{ERROR_ICON}</span>
+          <ErrorIcon />
           <span>{error}</span>
         </p>
       ) : null}

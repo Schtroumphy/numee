@@ -58,7 +58,11 @@ describe('CA8 · UI d’authentification : rouge/ambre/vert réservés à la cha
     const source = readFileSync(formError, 'utf8');
     expect(source).toMatch(/error/);
     expect(source).toMatch(/role=["']alert["']/);
-    expect(source).toMatch(/aria-hidden/);
+    // L'icône décorative est partagée : FormError l'utilise, ErrorIcon la masque aux lecteurs d'écran.
+    expect(source).toMatch(/<ErrorIcon \/>/);
+    const icon = join(src, 'components/ui/ErrorIcon.tsx');
+    expect(existsSync(icon)).toBe(true);
+    expect(readFileSync(icon, 'utf8')).toMatch(/aria-hidden/);
   });
 });
 

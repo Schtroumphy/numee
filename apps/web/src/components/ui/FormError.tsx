@@ -1,4 +1,4 @@
-const ERROR_ICON = '⚠';
+import { ErrorIcon } from './ErrorIcon';
 
 /** Erreur globale d'un formulaire : annoncée (`role="alert"`), icône décorative + texte, jamais la couleur seule. */
 export function FormError({ message }: { readonly message: string }) {
@@ -7,7 +7,7 @@ export function FormError({ message }: { readonly message: string }) {
       role="alert"
       className="flex items-start gap-2 rounded-control border-2 border-error bg-error-bg p-3 font-medium text-error"
     >
-      <span aria-hidden="true">{ERROR_ICON}</span>
+      <ErrorIcon />
       <p>{message}</p>
     </div>
   );
