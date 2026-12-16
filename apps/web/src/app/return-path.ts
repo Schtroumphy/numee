@@ -28,6 +28,8 @@ export function safeReturnPath(raw: string | null | undefined): string {
     return HOME_PATH;
   }
   if (url.origin !== BASE) return HOME_PATH;
+  // Normalisée (ex. `/..//x` devient `//x`) : ne doit jamais redevenir une adresse « protocole relatif ».
+  if (url.pathname.startsWith('//')) return HOME_PATH;
   if (url.pathname === LOGIN_PATH || url.pathname === SIGN_UP_PATH) return HOME_PATH;
   return `${url.pathname}${url.search}${url.hash}`;
 }
