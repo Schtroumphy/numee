@@ -1,0 +1,63 @@
+/* global fetch */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { decideHealth, decideMigrations } from './lib/deploy.mjs';
+import { requireDocker, run } from './lib/docker.mjs';
+import { ROOT, loadEnv, requireEnvFile } from './lib/env.mjs';
+
+const COMPOSE = ['compose', '-f', 'docker-compose.yml'];
+
+function fail(step, code) {
+  console.error(`Échec de l'étape « ${step} » (code ${code}).`);
+  process.exit(code);
+}
+
+async function healthStatus(url) {
+  try {
+    const response = await fetch(url);
+    return response.status;
+  } catch {
+    return null;
+  }
+}
+
+requireEnvFile();
+requireDocker();
+const env = loadEnv();
+
+console.log('1/4 Construction des images…');
+let code = run('docker', [...COMPOSE, 'build']);
+if (code !== 0) fail('build', code);
+
+console.log('2/4 Démarrage des services…');
+code = run('docker', [...COMPOSE, 'up', '-d', '--wait']);
+if (code !== 0) fail('démarrage', code);
+
+console.log('3/4 Migrations…');
+const rootScripts = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')).scripts ?? {};
+const migrations = decideMigrations(rootScripts);
+if (migrations.run) {
+  code = run('pnpm', ['db:migrate']);
+  if (code !== 0) fail('migrations', code);
+} else {
+  console.log(migrations.message);
+}
+
+console.log('4/4 Santé…');
+const apiRunning =
+  run('docker', [...COMPOSE, 'ps', '--status', 'running', '--quiet', 'api'], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+  }) === 0;
+const url = `http://localhost:${env.API_PORT ?? 3000}/health`;
+let status = await healthStatus(url);
+for (let i = 0; apiRunning && (status === null || status >= 500) && i < 30; i++) {
+  await new Promise((done) => setTimeout(done, 1000));
+  status = await healthStatus(url);
+}
+const health = decideHealth({ apiRunning, status });
+if (health.outcome === 'failed') {
+  console.error(health.message);
+  process.exit(1);
+}
+console.log(health.outcome === 'ok' ? 'API en bonne santé.' : health.message);
+console.log('Déploiement local terminé.');
