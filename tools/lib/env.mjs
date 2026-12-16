@@ -16,6 +16,7 @@ export function parseEnv(text) {
     const key = line.slice(0, index).trim();
     let value = line.slice(index + 1).trim();
     if (/^(".*"|'.*')$/.test(value)) value = value.slice(1, -1);
+    else value = value.replace(/\s+#.*$/, '').trim();
     env[key] = value;
   }
   return env;

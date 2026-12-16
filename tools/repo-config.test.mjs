@@ -207,6 +207,23 @@ describe('Scripts pnpm et Makefile', () => {
     expect(read('docker-compose.yml')).toMatch(/WEB_CONTAINER_PORT: \$\{WEB_CONTAINER_PORT/);
   });
 
+  it('CA6 · nginx résout api par requête via le DNS Docker', () => {
+    const tpl = read('docker/nginx.conf.template');
+    expect(tpl).toContain('resolver 127.0.0.11');
+    expect(tpl).toMatch(/set \$api_upstream http:\/\/api:\$\{API_PORT\}/);
+    expect(tpl).toContain('proxy_pass $api_upstream;');
+    expect(tpl).toContain('rewrite ^/api/(.*)$ /$1 break;');
+    expect(tpl).toContain('proxy_set_header Host $http_host;');
+    expect(tpl).toContain('X-Forwarded-For');
+    expect(tpl).toContain('X-Forwarded-Proto');
+  });
+
+  it('CA6 · deploy-local décide la santé selon la config compose', () => {
+    const src = read('tools/deploy-local.mjs');
+    expect(src).toContain("'config', '--services'");
+    expect(src).toContain('env.API_PORT || 3000');
+  });
+
   it('Makefile · alias minces vers pnpm', () => {
     const mk = read('Makefile');
     expect(mk).toMatch(/^\.PHONY:/m);
