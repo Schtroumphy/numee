@@ -1,10 +1,11 @@
 // CI locale (ADR 0009 §11) : pnpm ci:local [--sans-docker] [--sans-e2e]
-import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { buildSteps, decideStep, exitCode, summarize } from './lib/ci.mjs';
 import { requireDocker } from './lib/docker.mjs';
 import { ROOT, requireEnvFile } from './lib/env.mjs';
+import { startPiped } from './lib/proc.mjs';
+import { TERMINATION_SIGNALS, decideSignal } from './lib/signals.mjs';
 
 const args = process.argv.slice(2);
 const known = ['--sans-docker', '--sans-e2e'];
@@ -28,48 +29,35 @@ const steps = buildSteps({ flags, rootScripts });
 const childEnv = { ...process.env, NO_COLOR: '1' };
 delete childEnv.FORCE_COLOR;
 
-// Signaux : relayés à l'étape en cours, puis sortie après sa fin réelle (pas d'orphelin).
-let currentChild = null;
-let pendingExit = null;
-for (const [signal, code] of [
-  ['SIGINT', 130],
-  ['SIGTERM', 143],
-  ['SIGHUP', 129],
-]) {
+// Signaux : relayés UNE fois au groupe de l'étape en cours (détachée : le terminal ne l'atteint
+// pas directement), puis sortie après la fin réelle du groupe (pas d'orphelin, repli SIGKILL).
+let currentStep = null;
+let receivedCode = null;
+for (const [signal] of TERMINATION_SIGNALS) {
   process.on(signal, () => {
-    pendingExit ??= code;
+    const decision = decideSignal(receivedCode, signal);
+    if (!decision.relay) return;
+    receivedCode = decision.code;
     console.error(`\nSignal ${signal} reçu : arrêt de l'étape en cours…`);
-    if (currentChild) currentChild.kill(signal);
-    else process.exit(code);
+    if (currentStep) currentStep.relay(signal);
+    else process.exit(decision.code);
   });
 }
 
 /** Lance une étape en diffusant sa sortie et en la copiant pour l'analyse. */
-function runStep(step) {
-  return new Promise((resolveStep) => {
-    let output = '';
-    const child = spawn(step.cmd, step.args, {
-      cwd: ROOT,
-      env: childEnv,
-      stdio: ['inherit', 'pipe', 'pipe'],
-    });
-    currentChild = child;
-    const forward = (stream, sink) =>
-      stream.on('data', (chunk) => {
-        output += chunk.toString();
-        sink.write(chunk);
-      });
-    forward(child.stdout, process.stdout);
-    forward(child.stderr, process.stderr);
-    child.on('error', (error) => {
-      output += `\n${error.message}\n`;
-      resolveStep({ code: 1, output });
-    });
-    child.on('close', (code) => {
-      currentChild = null;
-      resolveStep({ code: code ?? 1, output });
-    });
+async function runStep(step) {
+  let output = '';
+  currentStep = startPiped(step.cmd, step.args, {
+    env: childEnv,
+    onOutput: (chunk, stream) => {
+      output += chunk.toString();
+      (stream === 'stdout' ? process.stdout : process.stderr).write(chunk);
+    },
   });
+  const { code, error } = await currentStep.done;
+  currentStep = null;
+  if (error) output += `\n${error.message}\n`;
+  return { code, output };
 }
 
 const results = [];
@@ -82,7 +70,7 @@ for (const [index, step] of steps.entries()) {
   console.log(`\n▶ Étape ${index + 1}/${steps.length} · ${step.name} (${step.id})\n`);
   const started = Date.now();
   const { code, output } = step.missing ? { code: null, output: '' } : await runStep(step);
-  if (pendingExit !== null) process.exit(pendingExit);
+  if (receivedCode !== null) process.exit(receivedCode);
   const decision = decideStep({
     code,
     output,

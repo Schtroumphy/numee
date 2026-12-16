@@ -1,10 +1,11 @@
-/* global fetch, AbortSignal */
+/* global fetch, AbortSignal, clearTimeout */
 // Gestion de processus de la pile e2e (effets de bord, POSIX uniquement : groupes de processus).
 import { spawn } from 'node:child_process';
 import { closeSync, mkdirSync, openSync } from 'node:fs';
 import { dirname } from 'node:path';
 import net from 'node:net';
 import { ROOT } from './env.mjs';
+import { TERMINATION_SIGNALS } from './signals.mjs';
 
 /** Groupes de processus lancés et pas encore confirmés arrêtés (repli à la sortie du processus). */
 const liveGroups = new Set();
@@ -92,7 +93,12 @@ async function terminateGroup(pid, graceMs) {
  */
 export function runGroup(cmd, args, { env = process.env, cwd = ROOT, register } = {}) {
   return new Promise((resolve) => {
-    const child = spawn(cmd, args, { cwd, env, detached: true, stdio: 'inherit' });
+    const child = spawn(cmd, args, {
+      cwd,
+      env,
+      detached: true,
+      stdio: ['ignore', 'inherit', 'inherit'],
+    });
     if (child.pid) liveGroups.add(child.pid);
     register?.(child);
     child.once('error', (error) => {
@@ -104,6 +110,71 @@ export function runGroup(cmd, args, { env = process.env, cwd = ROOT, register } 
       stopGroup(child, 1000).finally(() => resolve(code ?? 1));
     });
   });
+}
+
+const groupAlive = (pid) => {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Lance une étape dans son propre groupe de processus (stdin fermé), sortie diffusée par `onOutput`.
+ * Le terminal n'envoie donc plus ses signaux (Ctrl-C) qu'à l'orchestrateur, qui les relaie UNE fois
+ * au groupe via `relay`. `done` se résout quand le processus est fini ET que tout le groupe a
+ * disparu ; après un relais, un SIGKILL au groupe sert de repli au bout de `killAfterMs`.
+ * @param {string} cmd
+ * @param {string[]} args
+ * @param {{ env?: Record<string, string | undefined>, cwd?: string, onOutput?: (chunk: Buffer, stream: 'stdout' | 'stderr') => void, killAfterMs?: number }} [options]
+ * @returns {{ child: import('node:child_process').ChildProcess, relay: (signal: NodeJS.Signals) => void, done: Promise<{ code: number, error?: Error }> }}
+ */
+export function startPiped(
+  cmd,
+  args,
+  { env = process.env, cwd = ROOT, onOutput, killAfterMs = 60000 } = {},
+) {
+  const child = spawn(cmd, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const pid = child.pid;
+  if (pid) liveGroups.add(pid);
+  let relayed = false;
+  let killTimer = null;
+  child.stdout.on('data', (chunk) => onOutput?.(chunk, 'stdout'));
+  child.stderr.on('data', (chunk) => onOutput?.(chunk, 'stderr'));
+
+  const done = new Promise((resolve) => {
+    child.once('error', (error) => resolve({ code: 1, error }));
+    child.once('close', async (code) => {
+      try {
+        if (!relayed) await stopGroup(child, 1000);
+        else while (pid && groupAlive(pid)) await sleep(50);
+      } finally {
+        clearTimeout(killTimer);
+        if (pid) liveGroups.delete(pid);
+      }
+      resolve({ code: code ?? 1 });
+    });
+  });
+
+  const relay = (signal) => {
+    if (relayed || !pid) return;
+    relayed = true;
+    try {
+      process.kill(-pid, signal);
+    } catch {
+      // groupe déjà terminé
+    }
+    killTimer = setTimeout(() => {
+      try {
+        process.kill(-pid, 'SIGKILL');
+      } catch {
+        // déjà terminé
+      }
+    }, killAfterMs);
+  };
+  return { child, relay, done };
 }
 
 /**
@@ -179,11 +250,7 @@ export function receivedTerminationCode() {
  * @param {() => Promise<void>} cleanup
  */
 export function onTerminate(cleanup) {
-  for (const [signal, code] of [
-    ['SIGINT', 130],
-    ['SIGTERM', 143],
-    ['SIGHUP', 129],
-  ]) {
+  for (const [signal, code] of TERMINATION_SIGNALS) {
     process.on(signal, () => {
       if (terminationCode !== null) return;
       terminationCode = code;
