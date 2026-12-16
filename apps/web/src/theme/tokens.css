@@ -20,6 +20,10 @@
   --color-accent-strong: #3a5a3e;
   --color-accent-soft: #dde9dc;
 
+  /* Erreur de formulaire (a-confirmer) : prune, distincte du rouge de charge (teinte ~323° vs ~6°) */
+  --color-error: #7a1f5c;
+  --color-error-bg: #f8e4f0;
+
   /* Focus */
   --color-focus: #2f4f33;
 
