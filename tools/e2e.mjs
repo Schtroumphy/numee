@@ -39,6 +39,9 @@ function die(message, code = 1) {
   process.exit(code);
 }
 
+/** Vivant tant que ni code de sortie ni signal de fin n'est enregistré. */
+const isAlive = (child) => child.exitCode === null && child.signalCode === null;
+
 /** Échec dans la section protégée : remonte au `catch`, puis `finally` nettoie (arrêt, base). */
 function fail(message) {
   throw new Error(message);
@@ -118,6 +121,7 @@ try {
   if (build !== 0) fail('Échec du build du web.');
 
   const secret = randomBytes(32).toString('hex');
+  if (stopping) fail('Interrompu.');
   const api = startDetached({
     cmd: 'pnpm',
     args: ['--filter', '@numee/api', 'exec', 'tsx', 'src/server.ts'],
@@ -125,6 +129,7 @@ try {
     logFile: resolve(LOG_DIR, 'api.log'),
   });
   children.push(api);
+  if (stopping) fail('Interrompu.');
   const web = startDetached({
     cmd: 'pnpm',
     args: ['--filter', '@numee/web', 'exec', 'vite', 'preview'],
@@ -135,8 +140,8 @@ try {
 
   const apiUrl = `http://127.0.0.1:${config.apiPort}/health`;
   const webUrl = `http://localhost:${config.webPort}/api/health`;
-  await waitForHttp(apiUrl, { isAlive: () => api.exitCode === null });
-  await waitForHttp(webUrl, { isAlive: () => web.exitCode === null });
+  await waitForHttp(apiUrl, { isAlive: () => isAlive(api) });
+  await waitForHttp(webUrl, { isAlive: () => isAlive(web) });
   const ready = decideReady({ api: await httpStatus(apiUrl), web: await httpStatus(webUrl) });
   if (!ready.ready) fail(`${ready.message} Journaux : ${LOG_DIR}`);
 
