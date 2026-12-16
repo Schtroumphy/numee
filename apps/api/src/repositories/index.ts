@@ -1,4 +1,5 @@
 import type { Database } from '@numee/db';
+import { createAnnualGoalsRepository } from './annual-goals.js';
 import { createLifeDomainsRepository } from './life-domains.js';
 import { createUserSettingsRepository } from './user-settings.js';
 
@@ -13,6 +14,7 @@ export function createRepositories(db: Database, userId: string) {
   return {
     userSettings: createUserSettingsRepository(db, userId),
     lifeDomains: createLifeDomainsRepository(db, userId),
+    annualGoals: createAnnualGoalsRepository(db, userId),
   };
 }
 
