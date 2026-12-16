@@ -28,7 +28,10 @@ export default async function setup(): Promise<void> {
   const testUrl = resolveTestUrl();
   assertTestDatabase(testUrl);
   process.env['TEST_DATABASE_URL'] = testUrl;
-  const dbName = new URL(testUrl).pathname.replace(/^\//, '');
+  const dbName = decodeURIComponent(new URL(testUrl).pathname.replace(/^\//, ''));
+  if (!/^[a-z0-9_]+$/.test(dbName)) {
+    throw new Error(`Refus : nom de base de test invalide « ${dbName} » (attendu : [a-z0-9_]+).`);
+  }
 
   const admin = new pg.Client({ connectionString: urlForDatabase(testUrl, 'postgres') });
   try {
