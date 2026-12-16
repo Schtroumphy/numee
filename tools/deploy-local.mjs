@@ -1,7 +1,7 @@
 /* global fetch */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { decideHealth, decideMigrations, decideWebProbe } from './lib/deploy.mjs';
+import { decideHealth, decideMigrations, decideSecret, decideWebProbe } from './lib/deploy.mjs';
 import { spawnSync } from 'node:child_process';
 import { requireDocker, run } from './lib/docker.mjs';
 import { ROOT, loadEnv, requireEnvFile } from './lib/env.mjs';
@@ -34,6 +34,12 @@ async function healthStatus(url) {
 requireEnvFile();
 requireDocker();
 const env = loadEnv();
+
+const secret = decideSecret(env);
+if (!secret.ok) {
+  console.error(secret.message);
+  process.exit(1);
+}
 
 console.log('1/5 Construction des images…');
 let code = run('docker', [...COMPOSE, 'build']);
