@@ -36,6 +36,13 @@
       "when": 1797432983869,
       "tag": "0004_supreme_wallop",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797432994438,
+      "tag": "0005_year_updated_at_triggers",
+      "breakpoints": true
     }
   ]
 }
