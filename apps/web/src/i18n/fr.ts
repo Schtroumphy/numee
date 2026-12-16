@@ -46,6 +46,7 @@ export const fr = {
     retry: 'Réessayer',
     login: {
       title: 'Connexion',
+      documentTitle: 'Connexion · Numee',
       submit: 'Se connecter',
       submitting: 'Connexion…',
       switchPrompt: 'Pas encore de compte ?',
@@ -53,6 +54,7 @@ export const fr = {
     },
     signUp: {
       title: 'Inscription',
+      documentTitle: 'Inscription · Numee',
       submit: 'Créer mon compte',
       submitting: 'Création…',
       switchPrompt: 'Déjà un compte ?',

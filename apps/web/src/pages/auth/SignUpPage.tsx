@@ -3,12 +3,12 @@ import { LOGIN_PATH, RETURN_PARAM } from '../../app/routes';
 import { Button } from '../../components/ui/Button';
 import { Field } from '../../components/ui/Field';
 import { FormError } from '../../components/ui/FormError';
-import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { useFullDocumentTitle } from '../../hooks/useDocumentTitle';
 import { t } from '../../i18n';
 import { useAuthForm } from './useAuthForm';
 
 export function SignUpPage() {
-  useDocumentTitle(t('auth.signUp.title'));
+  useFullDocumentTitle(t('auth.signUp.documentTitle'));
   const form = useAuthForm('signUp');
   const [params] = useSearchParams();
   const returnTo = params.get(RETURN_PARAM);
