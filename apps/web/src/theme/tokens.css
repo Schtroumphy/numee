@@ -1,0 +1,74 @@
+/*
+ * Tokens de thème : SEUL fichier où figurent des valeurs de couleur (ADR 0006).
+ * Palette par défaut, à confirmer avec la maquette (label a-confirmer) ; ratios WCAG vérifiés par contrast.test.ts.
+ * Rouge/ambre/vert clair (charge) et bleu givré (frigo) sont à usage réservé : jamais pour la navigation.
+ */
+@theme {
+  /* Retire la palette Tailwind par défaut : aucune classe de couleur brute (bg-red-500...). */
+  --color-*: initial;
+
+  /* Surfaces et textes */
+  --color-canvas: #f7f3ea;
+  --color-surface: #ffffff;
+  --color-ink: #3d3833;
+  --color-ink-muted: #665e55;
+  --color-border: #8a8176;
+
+  /* Accent unique : vert sauge */
+  --color-accent: #4a6b4e;
+  --color-on-accent: #ffffff;
+  --color-accent-strong: #3a5a3e;
+  --color-accent-soft: #dde9dc;
+
+  /* Focus */
+  --color-focus: #2f4f33;
+
+  /* Charge (réservé) : remplissages de jauge */
+  --color-load-high: #c0392b;
+  --color-load-mid: #b26b00;
+  --color-load-low: #4f9a47;
+  /* Charge (réservé) : pastilles texte/fond */
+  --color-load-high-ink: #8c1d18;
+  --color-load-high-bg: #fbe3e0;
+  --color-load-mid-ink: #7a4300;
+  --color-load-mid-bg: #fceac8;
+  --color-load-low-ink: #2f5e2e;
+  --color-load-low-bg: #ddf0d6;
+
+  /* Frigo (réservé) : bleu givré, contour pointillé */
+  --color-fridge-ink: #27465e;
+  --color-fridge-bg: #e4f0f8;
+  --color-fridge-border: #5a8bad;
+
+  /* Espacement, rayons, typographie */
+  --spacing: 0.25rem;
+  --radius-card: 0.75rem;
+  --radius-control: 0.5rem;
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* Focus visible */
+  --focus-ring-width: 3px;
+  --focus-ring-offset: 2px;
+
+  /* Dimensions du layout desktop */
+  --sidebar-width: 15rem;
+  --right-panel-width: 18rem;
+  --layout-min-width: 72rem;
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
