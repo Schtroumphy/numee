@@ -1,7 +1,9 @@
-import { Algorithm, hash, verify } from '@node-rs/argon2';
+import { hash, verify, type Algorithm } from '@node-rs/argon2';
 
 /** Paramètres argon2id (ADR 0007 §2) : 19 Mio, 2 itérations, parallélisme 1. */
-const OPTIONS = { algorithm: Algorithm.Argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 };
+// `Algorithm` est un const enum ambiant (interdit avec verbatimModuleSyntax) : 2 = Argon2id.
+const ARGON2ID = 2 as Algorithm;
+const OPTIONS = { algorithm: ARGON2ID, memoryCost: 19456, timeCost: 2, parallelism: 1 };
 
 /**
  * Hache un mot de passe en argon2id (sel aléatoire, format PHC). Better Auth rappelle ce hasher
