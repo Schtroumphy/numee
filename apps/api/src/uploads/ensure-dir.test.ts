@@ -54,4 +54,32 @@ describe('ensureUploadsDir (CA8)', () => {
     await writeFile(file, 'x');
     await expect(ensureUploadsDir(file)).rejects.toThrow();
   });
+
+  // Déterministe, y compris sous root : un dossier sous un fichier régulier donne ENOTDIR.
+  it("CA8 · cible sous un fichier régulier : message français, dossier et code d'erreur", async () => {
+    const root = await tmp();
+    const file = path.join(root, 'fichier');
+    await writeFile(file, 'x');
+    const target = path.join(file, 'uploads');
+    const error = await ensureUploadsDir(target).then(
+      () => null,
+      (e: unknown) => e as Error,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect(error?.message).toContain(MESSAGES.uploadsDirNotWritable);
+    expect(error?.message).toContain(target);
+    expect(error?.message).toMatch(/ENOTDIR|EEXIST/);
+    expect((error?.cause as NodeJS.ErrnoException).code).toMatch(/ENOTDIR|EEXIST/);
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    'CA8 · dossier sans droit de traversée (X_OK) refusé',
+    async () => {
+      const root = await tmp();
+      const dir = path.join(root, 'noexec');
+      await ensureUploadsDir(dir);
+      await chmod(dir, 0o600);
+      await expect(ensureUploadsDir(dir)).rejects.toThrow(MESSAGES.uploadsDirNotWritable);
+    },
+  );
 });
