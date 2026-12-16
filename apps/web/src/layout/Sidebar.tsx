@@ -2,6 +2,7 @@ import { NavLink } from 'react-router';
 import { NAV_ROUTES } from '../app/routes';
 import { t } from '../i18n';
 import { HealthStatus } from './HealthStatus';
+import { UserMenu } from './UserMenu';
 
 const LINK_BASE = 'flex items-center gap-3 rounded-control px-3 py-2 font-medium';
 const LINK_ACTIVE = 'bg-accent text-on-accent';
@@ -25,7 +26,10 @@ export function Sidebar() {
           ))}
         </ul>
       </nav>
-      <HealthStatus />
+      <div className="flex flex-col gap-4">
+        <UserMenu />
+        <HealthStatus />
+      </div>
     </div>
   );
 }

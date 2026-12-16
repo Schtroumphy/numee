@@ -2,7 +2,7 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fr } from '../i18n/fr';
-import { renderApp } from '../test/render';
+import { renderApp, TEST_USER } from '../test/render';
 
 const NAV = [
   { name: /^Aujourd.hui$/, path: '/aujourdhui', title: /Aujourd.hui/ },
@@ -135,6 +135,8 @@ describe('CA6 · tous les textes visibles et libellés viennent de fr.ts', () =>
     else if (o && typeof o === 'object') Object.values(o).forEach(collect);
   };
   collect(fr);
+  // Identité de la personne connectée (donnée de session, pas un texte de l'interface).
+  allowed.add(TEST_USER.name ?? TEST_USER.email);
 
   function visibleTexts(root: Element): string[] {
     const out: string[] = [];
@@ -189,17 +191,18 @@ describe('CA7 · clavier', () => {
       await user.tab();
       seen.push(document.activeElement as HTMLElement);
     }
-    const nav = screen.getByRole('navigation');
+    // Zone 1 = sidebar entière (navigation + menu utilisateur).
+    const sidebar = screen.getByRole('navigation').parentElement as HTMLElement;
     const main = screen.getByRole('main');
     const aside = screen.getByRole('complementary');
     const zone = (el: HTMLElement) =>
-      nav.contains(el) ? 1 : main.contains(el) ? 2 : aside.contains(el) ? 3 : 0;
+      sidebar.contains(el) ? 1 : main.contains(el) ? 2 : aside.contains(el) ? 3 : 0;
     const zones = seen.map(zone);
     expect(zones[0]).toBe(0); // lien d'évitement hors des landmarks
     expect(seen[0]).toHaveAccessibleName('Aller au contenu principal');
     const rest = zones.slice(1);
     expect(rest).toEqual([...rest].sort((a, b) => a - b));
-    expect(rest.filter((z) => z === 1)).toHaveLength(5);
+    expect(rest.filter((z) => z === 1)).toHaveLength(6); // 5 liens + « Se déconnecter »
     expect(rest).toContain(2); // lien « Retour à Aujourd'hui »
   });
 
