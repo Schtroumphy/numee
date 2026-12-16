@@ -2,7 +2,8 @@ import { vi } from 'vitest';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createQueryClient } from '../api/query-client';
 import { appRoutes } from '../app/router';
 
 /** Harnais de tests d'authentification (rgv.9) : routeur réel + `fetch` factice routé par URL. */
@@ -48,6 +49,8 @@ export interface HarnessOptions {
   signIn?: MaybeAsyncReply;
   signUp?: MaybeAsyncReply;
   signOut?: MaybeAsyncReply;
+  /** Réponse de `GET /api/donnees-metier` (route métier factice). */
+  business?: MaybeAsyncReply;
 }
 
 export interface RecordedCall {
@@ -71,12 +74,14 @@ export function renderAuthApp(path: string, options: HarnessOptions = {}) {
     signIn: MaybeAsyncReply | undefined;
     signUp: MaybeAsyncReply | undefined;
     signOut: MaybeAsyncReply | undefined;
+    business: MaybeAsyncReply | undefined;
   } = {
     session: options.session === undefined ? USER : options.session,
     getSession: options.getSession,
     signIn: options.signIn,
     signUp: options.signUp,
     signOut: options.signOut,
+    business: options.business,
   };
   const recorded: RecordedCall[] = [];
 
@@ -100,6 +105,9 @@ export function renderAuthApp(path: string, options: HarnessOptions = {}) {
     recorded.push({ url, method, body, init });
 
     if (url.endsWith('/api/health')) return toResponse({ body: { status: 'ok', database: 'up' } });
+    if (url.endsWith('/api/donnees-metier')) {
+      return toResponse(await answer(state.business, { body: { ok: true } }));
+    }
     if (url.endsWith('/api/auth/get-session')) {
       return toResponse(
         await answer(state.getSession, { body: state.session ? { user: state.session } : null }),
@@ -122,7 +130,7 @@ export function renderAuthApp(path: string, options: HarnessOptions = {}) {
   vi.stubGlobal('fetch', fetchMock);
 
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createQueryClient({ defaultOptions: { queries: { retry: false } } });
   const user = userEvent.setup();
   const utils = render(
     <QueryClientProvider client={client}>

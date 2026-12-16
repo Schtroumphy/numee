@@ -13,18 +13,22 @@ export class ApiRequestError extends Error {
   readonly code: string | null;
   /** Délai conseillé avant de réessayer (429), en secondes ; `null` si absent ou illisible. */
   readonly retryAfterSeconds: number | null;
+  /** Chemin relatif à `/api` de l'appel en échec (`null` si inconnu). */
+  readonly path: string | null;
 
   constructor(
     message: string,
     status: number | null = null,
     code: string | null = null,
     retryAfterSeconds: number | null = null,
+    path: string | null = null,
   ) {
     super(message);
     this.name = 'ApiRequestError';
     this.status = status;
     this.code = code;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.path = path;
   }
 }
 
@@ -57,7 +61,7 @@ async function request<T>(path: string, init: RequestInit, schema: ResponseSchem
       signal: AbortSignal.timeout(API_TIMEOUT_MS),
     });
   } catch {
-    throw new ApiRequestError(t('errors.network'));
+    throw new ApiRequestError(t('errors.network'), null, null, null, path);
   }
 
   const body = await readJson(response);
@@ -70,6 +74,7 @@ async function request<T>(path: string, init: RequestInit, schema: ResponseSchem
         response.status,
         apiError.data.error,
         parseRetryAfter(response.headers.get('retry-after')),
+        path,
       );
     }
     const message = response.status === 503 ? t('errors.unavailable') : t('errors.unknown');
@@ -78,11 +83,13 @@ async function request<T>(path: string, init: RequestInit, schema: ResponseSchem
       response.status,
       null,
       parseRetryAfter(response.headers.get('retry-after')),
+      path,
     );
   }
 
   const parsed = schema.safeParse(body);
-  if (!parsed.success) throw new ApiRequestError(t('errors.invalidResponse'), response.status);
+  if (!parsed.success)
+    throw new ApiRequestError(t('errors.invalidResponse'), response.status, null, null, path);
   return parsed.data;
 }
 
