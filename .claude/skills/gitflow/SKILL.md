@@ -32,7 +32,7 @@ description: Branches, worktrees, rebase et merge de Numee (une tâche beads = u
    ```
 6. Release : `release/x.y.z` → merge dans `main` et `develop`, tag `vx.y.z`.
 7. **Jamais** de commit direct sur `main` ni `develop` (exception : le commit `🎉 init` initial et la création de `develop`).
-8. **Jamais** de `git push` sans accord explicite de Prysca. Idem pour `bd dolt push`.
+8. Push autorisé pour les branches `feature/*` et `bd dolt push` uniquement. **Jamais** de push de `main`/`develop`, jamais `--force`.
 
 ## Slug
 

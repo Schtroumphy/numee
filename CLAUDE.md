@@ -19,7 +19,8 @@ Une tâche beads = une branche `feature/<id>-<slug>`. Commandes slash, dans l'or
 
 | Commande | Étape |
 |---|---|
-| `/task [id]` | Orchestre tout le cycle |
+| `/autopilot [%]` | Enchaîne les tâches en autonomie jusqu'à 90 % du backlog fermé |
+| `/task [id]` | Orchestre tout le cycle, en autonomie |
 | `/task-start` | 1 · claim, branche, worktree |
 | `/task-refine` | 2-3 · PO ∥ Archi, 🖍️ spec annotée |
 | `/task-plan` | 4 · plan technique, 🖍️ revue du plan |
@@ -30,17 +31,17 @@ Une tâche beads = une branche `feature/<id>-<slug>`. Commandes slash, dans l'or
 | `/backlog` | État du backlog |
 
 Agents (`.claude/agents/`) : `po`, `architect`, `tester`, `documentalist`, `deployer`. Skills (`.claude/skills/`) : `gitmoji`, `gitflow`, `living-doc`.
-L'agent principal est l'**orchestrateur** : il s'arrête à chaque revue 🖍️ pour que Prysca réponde. Max 2 tâches de front (sans dépendance, chacune dans son worktree), merge séquentiel, tâches `db` jamais en parallèle entre elles.
+L'agent principal est l'**orchestrateur**. **Mode autonome par défaut** : spec, plan et revue de code sont auto-validés (`/code-review`), aucun arrêt 🖍️ (sauf `--revue`). Prysca n'est consultée que pour une question métier non tranchée par le PRD et coûteuse à défaire ; sinon défaut documenté + label `a-confirmer`. 3 boucles de correction max, puis tâche `blocked` et on passe à la suivante. Max 2 tâches de front (sans dépendance, chacune dans son worktree), merge séquentiel, tâches `db` jamais en parallèle entre elles.
 
 ## Règles dures
 
-- **Jamais de `git push` ni `bd dolt push` sans accord explicite de Prysca.** Jamais de commit direct sur `main`/`develop`.
+- **Push autorisé uniquement** pour les branches `feature/*` et `bd dolt push` (fait par `/task-wrap` et `/task-close`). **Jamais** de push de `main`/`develop`, jamais de `--force`. Jamais de commit direct sur `main`/`develop`.
 - Commits : skill `gitmoji`, toujours `Refs: <id beads>`. Ne jamais `--no-verify`.
 - Backlog uniquement dans beads (pas de TODO Markdown). Notes et décisions de chaque agent sur la tâche (`bd update <id> --append-notes`).
 - Règles métier (charge, priorités, bilans) **uniquement** dans `packages/domain`, fonctions pures, tests ≥ 90 %.
 - Multi-utilisateur dès le départ : `user_id` non nul et indexé sur chaque table métier, utilisateur lu dans la session, accès via repositories, test d'isolation.
 - Design : tokens centralisés, aucune couleur en dur ; rouge/ambre/vert réservés à la charge ; accessibilité AA et clavier.
-- Ne jamais désactiver un test pour le faire passer. Une revue non validée bloque le merge.
+- Ne jamais désactiver un test pour le faire passer. Une auto-revue non validée bloque le merge.
 
 ## Revues avec Plannotator (PRD §10.7)
 

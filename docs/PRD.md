@@ -426,7 +426,7 @@ Refs: <id beads>
 5. Merge dans `develop` en `--no-ff`, **une branche à la fois**, puis suppression de la branche et du worktree.
 6. Release : `release/x.y.z` → merge dans `main` et `develop`, tag `vx.y.z`.
 7. Jamais de commit direct sur `main` ni `develop`.
-8. Jamais de `git push` sans accord explicite de Prysca.
+8. Push autorisé pour les branches `feature/*` uniquement (jamais `main`/`develop`, jamais `--force`).
 
 ### 10.4 Beads pour le backlog
 
@@ -440,6 +440,8 @@ Refs: <id beads>
 - Les faits durables du projet vont dans `bd remember`.
 
 ### 10.5 Process par tâche
+
+> **Mode autonome (défaut)** : les revues 🖍️ ci-dessous sont remplacées par une auto-validation (spec, plan) et `/code-review` (code). Prysca n'est consultée que pour une question métier bloquante ; sinon l'agent applique le défaut le plus raisonnable, le consigne dans la spec et pose le label beads `a-confirmer`. `/autopilot` enchaîne les tâches jusqu'à 90 % du backlog fermé. `--revue` rétablit les 🖍️ Plannotator pour une tâche. Push autorisé pour les branches `feature/*` et `bd dolt push` ; jamais `main`/`develop`, jamais `--force`.
 
 Chaque tâche beads suit ce cycle. Les étapes sur la même ligne tournent **en parallèle**. Les points marqués 🖍️ sont des revues de Prysca dans Plannotator.
 
