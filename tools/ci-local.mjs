@@ -24,13 +24,17 @@ if (!flags.sansDocker) {
 const rootScripts = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')).scripts ?? {};
 const steps = buildSteps({ flags, rootScripts });
 
+// Sortie sans couleur pour que le comptage des tests soit fiable.
+const childEnv = { ...process.env, NO_COLOR: '1' };
+delete childEnv.FORCE_COLOR;
+
 /** Lance une étape en diffusant sa sortie et en la copiant pour l'analyse. */
 function runStep(step) {
   return new Promise((resolveStep) => {
     let output = '';
     const child = spawn(step.cmd, step.args, {
       cwd: ROOT,
-      env: { ...process.env, NO_COLOR: '1' },
+      env: childEnv,
       stdio: ['inherit', 'pipe', 'pipe'],
     });
     const forward = (stream, sink) =>
