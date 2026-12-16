@@ -39,7 +39,7 @@ Tâche de données (pas d'écran). Elle pose ce sur quoi reposent la gestion des
 - « Le nom du domaine est obligatoire. »
 - « Le titre de l'objectif est obligatoire. »
 - « La progression doit être un entier entre 0 et 100. »
-- « Ce domaine contient des objectifs : archivez-les ou déplacez-les avant de le supprimer. »
+- « Ce domaine contient encore des objectifs (actifs ou archivés) : supprimez-les ou déplacez-les d'abord. »
 - « Chemin d'image invalide. »
 - Deux domaines peuvent porter le même nom (non bloquant, voir décisions).
 - Plusieurs objectifs peuvent coexister dans un même couple année + domaine.

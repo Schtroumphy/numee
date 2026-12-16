@@ -181,12 +181,12 @@ Fichiers : `apps/api/src/repositories/errors.ts`, `life-domains.ts`, enregistrem
 
 Erreurs typées (`repositories/errors.ts`, classe de base `RepositoryError extends Error { readonly code: string }`, messages depuis `MESSAGES`) :
 
-| Classe                    | `code`                  | Message                                                                                     | Champs                                          |
-| ------------------------- | ----------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `LifeDomainInUseError`    | `life_domain_in_use`    | « Ce domaine contient des objectifs : archivez-les ou déplacez-les avant de le supprimer. » | `domainId`, `goalCount`                         |
-| `InvalidReorderError`     | `invalid_reorder`       | « Liste de domaines invalide pour le réordonnancement. »                                    | `reason: 'duplicate' \| 'missing' \| 'unknown'` |
-| `GoalDomainNotFoundError` | `goal_domain_not_found` | « Domaine introuvable. »                                                                    | `domainId`                                      |
-| `InvalidImagePathError`   | `invalid_image_path`    | « Chemin d'image invalide. »                                                                |                                                 |
+| Classe                    | `code`                  | Message                                                                                                    | Champs                                          |
+| ------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `LifeDomainInUseError`    | `life_domain_in_use`    | « Ce domaine contient encore des objectifs (actifs ou archivés) : supprimez-les ou déplacez-les d'abord. » | `domainId`, `goalCount`                         |
+| `InvalidReorderError`     | `invalid_reorder`       | « Liste de domaines invalide pour le réordonnancement. »                                                   | `reason: 'duplicate' \| 'missing' \| 'unknown'` |
+| `GoalDomainNotFoundError` | `goal_domain_not_found` | « Domaine introuvable. »                                                                                   | `domainId`                                      |
+| `InvalidImagePathError`   | `invalid_image_path`    | « Chemin d'image invalide. »                                                                               |                                                 |
 
 Signature :
 

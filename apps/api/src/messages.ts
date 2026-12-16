@@ -27,7 +27,7 @@ export const MESSAGES = {
   invalidUploadsDir: 'UPLOADS_DIR doit être un chemin de dossier valide (absolu en production).',
   uploadsDirNotWritable: "Le dossier d'uploads n'est pas accessible en écriture.",
   lifeDomainInUse:
-    'Ce domaine contient des objectifs : archivez-les ou déplacez-les avant de le supprimer.',
+    "Ce domaine contient encore des objectifs (actifs ou archivés) : supprimez-les ou déplacez-les d'abord.",
   invalidReorder: 'Liste de domaines invalide pour le réordonnancement.',
   domainNotFound: 'Domaine introuvable.',
 } as const;
