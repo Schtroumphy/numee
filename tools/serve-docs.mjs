@@ -28,7 +28,9 @@ const server = createServer(async (req, res) => {
   } catch {
     return send(res, 400, 'Requête invalide.');
   }
-  if (pathname.includes('\0')) {
+  // new URL() normalise « /../ » : on inspecte donc aussi les segments bruts.
+  const rawSegments = (req.url ?? '').split('?')[0].split('/');
+  if (rawSegments.includes('..') || pathname.includes('\0')) {
     return send(res, 403, 'Accès refusé.');
   }
   let file = resolve(join(DOCS_ROOT, pathname));
