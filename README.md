@@ -30,6 +30,24 @@ pnpm install
 | `pnpm --filter @numee/domain typecheck` | Cible un seul espace de travail                          |
 | `bash tools/verify-hooks.sh`            | Vérifie les hooks réels dans un clone jetable            |
 
+## Démarrage rapide (Docker)
+
+Prérequis : Docker Desktop démarré.
+
+```bash
+cp .env.example .env   # ou : make env (valeurs factices à adapter)
+pnpm dev               # lance la base Postgres 16 (healthy), puis les apps qui ont un script « dev »
+```
+
+| Commande                               | Rôle                                                                                          |
+| -------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `pnpm dev`                             | Démarre `db` (publiée sur `127.0.0.1:POSTGRES_PORT`, 5432 par défaut), puis les apps          |
+| `pnpm deploy:local`                    | Build, démarrage complet (sans override), migrations et santé ; étapes absentes : « ignorée » |
+| `pnpm db:backup` / `restore <fichier>` | Squelettes (implémentation : numee-c9g.2)                                                     |
+| `pnpm docs:serve`                      | Sert `docs/` sur `http://localhost:4000/` (`DOCS_PORT`)                                       |
+
+Les Dockerfiles `api` et `web` ne sont pas vérifiables tant que rgv.5 et rgv.8 ne sont pas livrés : `deploy:local` échoue au build, explicitement. Les données vivent dans le volume nommé `pgdata` : `docker compose down` les conserve, n'utilisez **jamais** `down -v` sauf pour tout effacer volontairement. Si le port 5432 est occupé, changez `POSTGRES_PORT` dans `.env`. Un `Makefile` fournit des alias (`make dev`, `make deploy`, `make docs`…).
+
 ## Espaces de travail
 
 `apps/web`, `apps/api`, `packages/domain`, `packages/shared`, `packages/db`, `e2e` (paquets `@numee/*`).

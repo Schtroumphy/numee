@@ -37,6 +37,11 @@ const server = createServer(async (req, res) => {
   }
   try {
     if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
+    if (file === join(DOCS_ROOT, 'index.html') && !(await stat(file).catch(() => null))) {
+      // Pas de page d'accueil dans docs/ : on renvoie vers l'index des incréments.
+      res.writeHead(302, { Location: '/increments/index.html' });
+      return res.end();
+    }
     const data = await readFile(file);
     send(res, 200, data, MIME[extname(file)] ?? 'application/octet-stream');
   } catch {
