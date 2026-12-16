@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>numee-rgv.4 — packages/db : Drizzle, users et user_settings</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:18px/1.5 system-ui;background:#faf6ee;color:#4a443d}
+section{display:none;min-height:100vh;box-sizing:border-box;padding:3rem 4rem}
+section.on{display:block}h1,h2{color:#5f7f5a}.card{background:#fff;border-radius:12px;padding:1rem 1.5rem}
+nav{position:fixed;bottom:1rem;right:1.5rem;font-size:.85rem;color:#8a8278}
+</style></head><body>
+<section class="on"><h1>numee-rgv.4 · packages/db : Drizzle, users et user_settings</h1><p>2026-12-16 · branche <code>feature/numee-rgv.4-packages-db-drizzle</code> · <a href="../../specs/numee-rgv.4.md">spec</a> · Epic 0 · Socle P0</p></section>
+<section><h2>Le besoin</h2><p>En tant que développeuse de Numee, je veux un schéma de base versionné, des migrations rejouables et un seed de démo, pour développer chaque epic sur une base multi-utilisateur.</p><ul>
+<li>CA1-CA2 : <code>pnpm db:migrate</code> crée <code>users</code> et <code>user_settings</code>, et se rejoue sans effet.</li>
+<li>CA3 : <code>id</code> en UUID v7, <code>created_at</code> renseigné, <code>updated_at</code> mis à jour.</li>
+<li>CA4 : réglages par défaut du PRD, <code>user_id</code> unique, indexé, suppression en cascade.</li>
+<li>CA5 : email unique, insensible à la casse.</li>
+<li>CA6 : <code>pnpm db:seed</code> crée un compte de démo, sans doublon au rejeu.</li>
+<li>CA7 : variable absente ou base injoignable, échec avec message français sans trace brute.</li>
+<li>CA8 : deux utilisateurs restent isolés, la suppression de l'un ne touche pas l'autre.</li>
+</ul></section>
+<section><h2>Ce qui a changé</h2><div class="card"><p>Tâche d'infrastructure, aucun écran.</p>
+<p><b>Avant</b> : <code>packages/db</code> vide, aucune base versionnée.</p>
+<p><b>Après</b> : schéma Drizzle (<code>users</code>, <code>user_settings</code>), 2 migrations (schéma puis triggers <code>updated_at</code>), client <code>pg</code>, messages d'erreur en français, commandes <code>db:migrate</code> et <code>db:seed</code> idempotentes (le seed refuse <code>NODE_ENV=production</code>), base de test dédiée <code>numee_test</code>. <code>packages/domain</code> expose <code>DEFAULT_USER_SETTINGS</code>.</p></div></section>
+<section><h2>Architecture</h2><pre class="mermaid">flowchart LR
+  Cmd[pnpm db:migrate / db:seed] --> Run[run.ts · erreurs FR]
+  Run --> Mig[migrate.ts]
+  Run --> Seed[seed.ts]
+  Mig --> Client[client.ts · pg + Drizzle]
+  Seed --> Client
+  Client --> PG[(PostgreSQL 16)]
+  Schema[schema/ users, user_settings] --> Client
+  Dom[packages/domain · DEFAULT_USER_SETTINGS] --> Schema
+  Dom --> Seed
+  Kit[drizzle-kit] --> Sql[drizzle/*.sql] --> Mig</pre></section>
+<section><h2>Flux</h2><pre class="mermaid">sequenceDiagram
+  participant Dev as Développeuse
+  participant Run as run.ts
+  participant PG as PostgreSQL
+  Dev->>Run: pnpm db:migrate
+  Run->>PG: applique drizzle/*.sql (si absentes)
+  PG-->>Run: tables + triggers updated_at
+  Dev->>Run: pnpm db:seed
+  Run->>Run: refuse si NODE_ENV=production
+  Run->>PG: upsert compte de démo + user_settings
+  PG-->>Run: ok, pas de doublon
+  Note over Run,PG: DATABASE_URL absente, base injoignable ou non migrée : message FR, code non nul</pre></section>
+<section><h2>Données</h2><pre class="mermaid">erDiagram
+  USERS ||--|| USER_SETTINGS : possede
+  USERS {
+    uuid id PK "UUID v7 côté application"
+    text email "unique sur lower(email)"
+    text name "facultatif"
+    boolean email_verified "défaut false"
+    text image
+    timestamptz created_at
+    timestamptz updated_at "trigger"
+  }
+  USER_SETTINGS {
+    uuid id PK "UUID v7"
+    uuid user_id FK "unique, non nul, cascade"
+    text timezone "défaut Europe/Paris"
+    smallint week_start "défaut lundi"
+    smallint review_day "défaut dimanche"
+    smallint load_threshold "défaut 12"
+    jsonb load_points "1 point par type"
+    timestamptz created_at
+    timestamptz updated_at "trigger"
+  }</pre><p>Source : <code>packages/db/src/schema/</code>. Contraintes CHECK : jours entre 1 et 7, seuil &gt; 0.</p></section>
+<section><h2>⚠️ Points critiques</h2><ul>
+<li>UUID v7 généré côté application : une insertion SQL brute doit fournir l'<code>id</code> (ADR 0004).</li>
+<li>Better Auth type <code>name</code> comme obligatoire alors qu'il est facultatif ici : à traiter dans la tâche d'auth.</li>
+<li>Nits restants de la revue : pas de CHECK sur le jsonb <code>load_points</code> ni sur <code>timezone</code>.</li>
+<li>Pas de repository filtré par <code>user_id</code> : prévu en numee-rgv.5.</li>
+<li><code>LOAD_ITEM_TYPES</code> inclut <code>wish</code> et <code>chore</code>, absents du PRD §8.4 : à rapprocher dans l'epic items.</li>
+<li>Défauts SQL de <code>user_settings</code> dupliqués depuis le domaine, gardés par un test d'intégration.</li>
+<li>La garde du seed ne couvre pas le cas <code>NODE_ENV</code> absent.</li>
+<li>Réglages par défaut (Europe/Paris, lundi, bilan dimanche, seuil 12, 1 point par type) : décisions par défaut, étiquette <code>a-confirmer</code>.</li>
+</ul></section>
+<section><h2>Tests</h2><ul>
+<li>Unitaires : tools 89, db 4, domain 2 (tous verts) ; couverture <code>packages/domain</code> 100 % (seuil 90 %).</li>
+<li>Intégration : 37/37 sur Postgres Docker (8 fichiers), 1 boucle de correction.</li>
+<li>E2E : non applicable (pas d'écran).</li>
+<li><code>pnpm check</code> OK ; auto-revue validée en 2 passes.</li></ul></section>
+<section><h2>Décisions</h2><ul><li><a href="../../adr/0004-socle-donnees-uuid-v7-users-updated-at.md">ADR 0004</a> : UUID v7 applicatif, <code>users</code> compatible Better Auth, trigger <code>updated_at</code>, email unique sur <code>lower(email)</code>, base de test <code>numee_test</code>, défauts dans le domaine, pilote <code>pg</code>.</li>
+<li>Écarts assumés : <code>LOAD_ITEM_TYPES</code> vs PRD §8.4 ; duplication des défauts SQL.</li></ul></section>
+<section><h2>Et ensuite</h2><ul><li>numee-rgv.5 : apps/api Fastify, GET /health, couche repository filtrée par <code>user_id</code> (débloquée).</li>
+<li>Tâche d'auth : tables <code>session</code>, <code>account</code>, <code>verification</code> et identifiants du compte de démo.</li>
+<li><code>deploy:local</code> devra copier <code>drizzle/</code> dans l'image api.</li></ul></section>
+<nav id="n"></nav>
+<script type="module">
+import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});
+const s=[...document.querySelectorAll('section')];let i=0;
+const go=k=>{i=Math.max(0,Math.min(s.length-1,k));s.forEach((e,j)=>e.classList.toggle('on',j===i));n.textContent=`${i+1} / ${s.length} · ← →`};
+addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key))go(i+1);if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);if(e.key==='Home')go(0);if(e.key==='End')go(s.length-1)});go(0);
+</script></body></html>
