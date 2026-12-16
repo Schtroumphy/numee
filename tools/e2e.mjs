@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { requireDocker, run } from './lib/docker.mjs';
+import { once } from './lib/once.mjs';
 import { ROOT, loadEnv, requireEnvFile } from './lib/env.mjs';
 import {
   buildApiEnv,
@@ -14,6 +15,7 @@ import {
   decideBrowser,
   decidePorts,
   decideReady,
+  describeProbeFailure,
   parseBrowserDryRun,
   pickBaseEnv,
   resolveE2eConfig,
@@ -22,6 +24,8 @@ import {
   httpStatus,
   isPortBusy,
   onTerminate,
+  receivedTerminationCode,
+  runGroup,
   startDetached,
   stopGroup,
   waitForHttp,
@@ -56,6 +60,12 @@ const dry = spawnSync('pnpm', ['exec', 'playwright', 'install', '--dry-run', 'ch
   cwd: E2E_DIR,
   encoding: 'utf8',
 });
+const probeFailure = describeProbeFailure({
+  error: dry.error,
+  status: dry.status,
+  stderr: dry.stderr ?? '',
+});
+if (probeFailure) die(probeFailure);
 const browser = decideBrowser(parseBrowserDryRun(dry.stdout ?? '', existsSync));
 if (browser.outcome !== 'ok') die(browser.message);
 
@@ -74,14 +84,20 @@ const sql = buildResetSql(config.database);
 const psql = (statement) => run('docker', buildPsqlArgs(config, statement), { stdio: 'inherit' });
 
 const children = [];
-let cleaned = false;
-async function cleanup() {
-  if (cleaned) return;
-  cleaned = true;
-  for (const child of children.reverse()) await stopGroup(child);
+let stopping = false;
+// Mémorisé : tous les appelants (signal, finally) attendent la même fin d'arrêt et de suppression.
+const cleanup = once(async () => {
+  stopping = true;
+  for (const child of children.slice().reverse()) await stopGroup(child);
   if (psql(sql.drop) !== 0) console.error(`Impossible de supprimer la base ${config.database}.`);
-}
+});
 onTerminate(cleanup);
+
+/** Étape longue asynchrone (les signaux restent traités) ; refuse de démarrer pendant l'arrêt. */
+function step(cmd, args, env) {
+  if (stopping) fail('Interrompu.');
+  return runGroup(cmd, args, { env, register: (child) => children.push(child) });
+}
 
 let exitCode;
 try {
@@ -90,14 +106,15 @@ try {
   }
 
   console.log(`Migrations sur ${config.database}…`);
-  const migrate = run('pnpm', ['db:migrate'], {
-    env: { ...process.env, ...buildMigrateEnv(config) },
+  const migrate = await step('pnpm', ['db:migrate'], {
+    ...process.env,
+    ...buildMigrateEnv(config),
   });
   if (migrate !== 0) fail('Échec des migrations de la base e2e.');
 
   console.log('Build du web…');
   const webEnv = { ...pickBaseEnv(process.env), ...buildWebEnv(config) };
-  const build = run('pnpm', ['--filter', '@numee/web', 'exec', 'vite', 'build'], { env: webEnv });
+  const build = await step('pnpm', ['--filter', '@numee/web', 'exec', 'vite', 'build'], webEnv);
   if (build !== 0) fail('Échec du build du web.');
 
   const secret = randomBytes(32).toString('hex');
@@ -124,19 +141,17 @@ try {
   if (!ready.ready) fail(`${ready.message} Journaux : ${LOG_DIR}`);
 
   console.log('Pile e2e prête. Lancement de Playwright…');
-  exitCode = run(
+  exitCode = await step(
     'pnpm',
     ['--filter', '@numee/e2e', 'exec', 'playwright', 'test', ...process.argv.slice(2)],
     {
-      env: {
-        ...pickBaseEnv(process.env),
-        ...(process.env.PLAYWRIGHT_BROWSERS_PATH
-          ? { PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH }
-          : {}),
-        ...(process.env.NO_COLOR ? { NO_COLOR: process.env.NO_COLOR } : {}),
-        E2E_API_PORT: String(config.apiPort),
-        E2E_WEB_PORT: String(config.webPort),
-      },
+      ...pickBaseEnv(process.env),
+      ...(process.env.PLAYWRIGHT_BROWSERS_PATH
+        ? { PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH }
+        : {}),
+      ...(process.env.NO_COLOR ? { NO_COLOR: process.env.NO_COLOR } : {}),
+      E2E_API_PORT: String(config.apiPort),
+      E2E_WEB_PORT: String(config.webPort),
     },
   );
   if (exitCode !== 0) {
@@ -149,4 +164,4 @@ try {
 } finally {
   await cleanup();
 }
-process.exit(exitCode);
+process.exit(receivedTerminationCode() ?? exitCode);
