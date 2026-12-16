@@ -9,23 +9,40 @@ import {
 const trusted = createProxyMatcher(DEFAULT_TRUSTED_PROXIES);
 
 describe('IP du client', () => {
-  it.each(['127.0.0.1', '::1', '::ffff:127.0.0.1', '172.18.0.1', '10.1.2.3', '192.168.1.5'])(
-    'pair %s : proxy de confiance par défaut',
+  it.each(['127.0.0.1', '::1', '::ffff:127.0.0.1'])(
+    'pair %s : proxy de confiance par défaut (boucle locale)',
     (peer) => expect(trusted(peer)).toBe(true),
   );
 
-  it.each(['203.0.113.9', '8.8.8.8', '2001:db8::1', 'pas-une-ip', undefined])(
-    'pair %s : non fiable',
-    (peer) => expect(trusted(peer)).toBe(false),
-  );
+  it.each([
+    '172.18.0.1',
+    '10.1.2.3',
+    '192.168.1.5',
+    'fd00::1',
+    '203.0.113.9',
+    '8.8.8.8',
+    '2001:db8::1',
+    'pas-une-ip',
+    undefined,
+  ])('pair %s : non fiable', (peer) => expect(trusted(peer)).toBe(false));
 
   it("pair de confiance : retient X-Real-IP s'il est valide", () => {
-    expect(resolveClientIp('172.18.0.1', '198.51.100.7', trusted)).toBe('198.51.100.7');
+    expect(resolveClientIp('127.0.0.1', '198.51.100.7', trusted)).toBe('198.51.100.7');
+  });
+
+  it('pair du LAN : X-Real-IP forgé ignoré par défaut', () => {
+    expect(resolveClientIp('192.168.1.5', '198.51.100.7', trusted)).toBe('192.168.1.5');
+  });
+
+  it('CIDR passé explicitement : pair de ce réseau de confiance', () => {
+    const compose = createProxyMatcher(['172.28.0.10']);
+    expect(resolveClientIp('172.28.0.10', '198.51.100.7', compose)).toBe('198.51.100.7');
+    expect(resolveClientIp('172.28.0.1', '198.51.100.7', compose)).toBe('172.28.0.1');
   });
 
   it('pair de confiance : valeur invalide ou absente -> IP du pair', () => {
-    expect(resolveClientIp('172.18.0.1', 'forge', trusted)).toBe('172.18.0.1');
-    expect(resolveClientIp('172.18.0.1', undefined, trusted)).toBe('172.18.0.1');
+    expect(resolveClientIp('127.0.0.1', 'forge', trusted)).toBe('127.0.0.1');
+    expect(resolveClientIp('127.0.0.1', undefined, trusted)).toBe('127.0.0.1');
   });
 
   it('pair non fiable : X-Real-IP ignoré', () => {

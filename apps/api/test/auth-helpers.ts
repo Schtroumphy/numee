@@ -11,6 +11,8 @@ export const TRUSTED_ORIGIN = 'http://localhost:5173';
 export const PASSWORD = 'motdepasse-solide-1';
 
 export interface AuthContextOptions {
+  /** Pairs de confiance (IP ou CIDR) ; défaut : boucle locale seule. */
+  trustedProxies?: string[];
   baseUrl?: string;
   rateLimitMax?: number;
   rateLimitWindowS?: number;
@@ -37,6 +39,7 @@ export async function createAuthContext(options: AuthContextOptions = {}): Promi
     AUTH_TRUSTED_ORIGINS: TRUSTED_ORIGIN,
     AUTH_RATE_LIMIT_MAX: String(options.rateLimitMax ?? 1000),
     AUTH_RATE_LIMIT_WINDOW_S: String(options.rateLimitWindowS ?? 60),
+    ...(options.trustedProxies ? { AUTH_TRUSTED_PROXIES: options.trustedProxies.join(',') } : {}),
   });
   const logs: string[] = [];
   const stream = new Writable({
@@ -50,6 +53,7 @@ export async function createAuthContext(options: AuthContextOptions = {}): Promi
     db,
     auth,
     resolveSession: createSessionResolver(auth),
+    trustedProxies: env.AUTH_TRUSTED_PROXIES,
     logger: { level: 'info', stream },
   });
   await app.ready();

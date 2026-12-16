@@ -76,8 +76,8 @@ describe("environnement d'authentification", () => {
     );
   });
 
-  it('AUTH_TRUSTED_PROXIES : défaut loopback et réseaux privés, liste personnalisée, valeur invalide refusée', () => {
-    expect(parseEnv(BASE).AUTH_TRUSTED_PROXIES).toContain('172.16.0.0/12');
+  it('AUTH_TRUSTED_PROXIES : défaut boucle locale seule, liste personnalisée, valeur invalide refusée', () => {
+    expect(parseEnv(BASE).AUTH_TRUSTED_PROXIES).toEqual(['127.0.0.0/8', '::1']);
     expect(
       parseEnv({ ...BASE, AUTH_TRUSTED_PROXIES: '203.0.113.0/24, ::1' }).AUTH_TRUSTED_PROXIES,
     ).toEqual(['203.0.113.0/24', '::1']);

@@ -605,7 +605,11 @@ describe('limitation de débit sur /auth', () => {
   });
 
   it('pair de confiance : un bucket par IP annoncée', async () => {
-    const limited = await createAuthContext({ rateLimitMax: 2, rateLimitWindowS: 60 });
+    const limited = await createAuthContext({
+      rateLimitMax: 2,
+      rateLimitWindowS: 60,
+      trustedProxies: ['172.18.0.0/16'],
+    });
     try {
       const peer = '172.18.0.1';
       const attempt = (ip: string) =>

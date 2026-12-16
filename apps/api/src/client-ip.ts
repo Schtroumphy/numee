@@ -1,14 +1,7 @@
 import { BlockList, isIP } from 'node:net';
 
-/** Proxys de confiance par défaut : boucle locale et réseaux privés (Docker, LAN). */
-export const DEFAULT_TRUSTED_PROXIES: readonly string[] = [
-  '127.0.0.0/8',
-  '::1',
-  '10.0.0.0/8',
-  '172.16.0.0/12',
-  '192.168.0.0/16',
-  'fc00::/7',
-];
+/** Proxys de confiance par défaut : boucle locale uniquement (proxy Vite de dev). Tout autre pair doit être listé explicitement. */
+export const DEFAULT_TRUSTED_PROXIES: readonly string[] = ['127.0.0.0/8', '::1'];
 
 /** Valide une entrée `IP` ou `IP/préfixe`. */
 export function isValidProxyEntry(entry: string): boolean {
