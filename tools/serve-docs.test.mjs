@@ -77,6 +77,12 @@ describe('CA7 · docs:serve', () => {
     expect(res.status).toBe(200);
   });
 
+  it('CA7 · dossier sans slash final : redirection 301', async () => {
+    const res = await fetch(`${base}/architecture`, { redirect: 'manual' });
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe('/architecture/');
+  });
+
   it('CA7 · fichier inexistant : 404', async () => {
     const res = await fetch(`${base}/n-existe-pas.html`);
     expect(res.status).toBe(404);

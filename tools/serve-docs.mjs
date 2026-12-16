@@ -2,10 +2,10 @@ import process from 'node:process';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
-import { ROOT } from './lib/env.mjs';
+import { ROOT, loadEnv } from './lib/env.mjs';
 
 const DOCS_ROOT = resolve(ROOT, 'docs');
-const PORT = Number(process.env.DOCS_PORT) || 4000;
+const PORT = Number(loadEnv().DOCS_PORT) || 4000;
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -38,7 +38,14 @@ const server = createServer(async (req, res) => {
     return send(res, 403, 'Accès refusé.');
   }
   try {
-    if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
+    if ((await stat(file)).isDirectory()) {
+      if (!pathname.endsWith('/')) {
+        // Dossier sans « / » final : redirection pour que les liens relatifs résolvent bien.
+        res.writeHead(301, { Location: `${pathname}/` });
+        return res.end();
+      }
+      file = join(file, 'index.html');
+    }
     if (file === join(DOCS_ROOT, 'index.html') && !(await stat(file).catch(() => null))) {
       // Pas de page d'accueil dans docs/ : on renvoie vers l'index des incréments.
       res.writeHead(302, { Location: '/increments/index.html' });
