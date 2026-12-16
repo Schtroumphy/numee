@@ -25,8 +25,8 @@
     "db:generate": "pnpm --filter @numee/db db:generate",
     "db:migrate": "pnpm --filter @numee/db db:migrate",
     "db:seed": "pnpm --filter @numee/db db:seed",
-    "test": "pnpm test:tools && pnpm --filter \"./packages/*\" --if-present test",
-    "test:int": "pnpm --filter @numee/db test:int"
+    "test": "pnpm test:tools && pnpm --filter \"./packages/*\" --filter \"./apps/*\" --if-present test",
+    "test:int": "pnpm --filter @numee/db test:int && pnpm --filter @numee/api test:int"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

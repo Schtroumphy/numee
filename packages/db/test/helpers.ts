@@ -1,50 +1,20 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
-import * as schema from '../src/schema/index';
+import type pg from 'pg';
+
+// Utilitaires partagés : déplacés dans src/testing.ts (@numee/db/testing, ADR 0005 §6).
+export {
+  MIGRATIONS_DIR,
+  assertTestDatabase,
+  cleanData,
+  createTestDb,
+  createTestPool,
+  testDatabaseUrl,
+  urlForDatabase,
+} from '../src/testing';
 
 export const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const MIGRATIONS_DIR = path.join(PACKAGE_DIR, 'drizzle');
-
-export function testDatabaseUrl(): string {
-  const url = process.env['TEST_DATABASE_URL'];
-  if (!url) {
-    throw new Error('TEST_DATABASE_URL absente : le global-setup devait la définir.');
-  }
-  assertTestDatabase(url);
-  return url;
-}
-
-/** Garde : on ne nettoie jamais une base dont le nom ne finit pas par _test. */
-export function assertTestDatabase(url: string): void {
-  const name = new URL(url).pathname.replace(/^\//, '');
-  if (!name.endsWith('_test')) {
-    throw new Error(`Refus : la base « ${name} » ne se termine pas par _test.`);
-  }
-}
-
-export function urlForDatabase(url: string, database: string): string {
-  const u = new URL(url);
-  u.pathname = `/${database}`;
-  return u.toString();
-}
-
-export function createTestPool(url: string = testDatabaseUrl()): pg.Pool {
-  assertTestDatabase(url);
-  return new pg.Pool({ connectionString: url, max: 4 });
-}
-
-export function createTestDb(pool: pg.Pool) {
-  return drizzle(pool, { schema });
-}
-
-/** Vide les données (pas le schéma). Les utilisateurs emportent leurs réglages par cascade. */
-export async function cleanData(pool: pg.Pool): Promise<void> {
-  await pool.query('DELETE FROM user_settings');
-  await pool.query('DELETE FROM users');
-}
 
 export interface ScriptResult {
   status: number | null;

@@ -1,0 +1,33 @@
+import { createDb } from '@numee/db';
+import { buildApp } from './app.js';
+import { parseEnv } from './env.js';
+
+async function main(): Promise<void> {
+  const env = parseEnv();
+  const { db, close } = createDb(env.DATABASE_URL);
+  const app = await buildApp({ db, logger: { level: env.LOG_LEVEL } });
+
+  let stopping = false;
+  const stop = async (signal: string): Promise<void> => {
+    if (stopping) return;
+    stopping = true;
+    app.log.info(`Signal ${signal} reçu : arrêt en cours.`);
+    try {
+      await app.close();
+      await close();
+      process.exit(0);
+    } catch (error) {
+      app.log.error({ err: error }, "Échec de l'arrêt propre");
+      process.exit(1);
+    }
+  };
+  process.on('SIGTERM', () => void stop('SIGTERM'));
+  process.on('SIGINT', () => void stop('SIGINT'));
+
+  await app.listen({ host: env.API_HOST, port: env.API_PORT });
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});
