@@ -28,6 +28,22 @@ const steps = buildSteps({ flags, rootScripts });
 const childEnv = { ...process.env, NO_COLOR: '1' };
 delete childEnv.FORCE_COLOR;
 
+// Signaux : relayés à l'étape en cours, puis sortie après sa fin réelle (pas d'orphelin).
+let currentChild = null;
+let pendingExit = null;
+for (const [signal, code] of [
+  ['SIGINT', 130],
+  ['SIGTERM', 143],
+  ['SIGHUP', 129],
+]) {
+  process.on(signal, () => {
+    pendingExit ??= code;
+    console.error(`\nSignal ${signal} reçu : arrêt de l'étape en cours…`);
+    if (currentChild) currentChild.kill(signal);
+    else process.exit(code);
+  });
+}
+
 /** Lance une étape en diffusant sa sortie et en la copiant pour l'analyse. */
 function runStep(step) {
   return new Promise((resolveStep) => {
@@ -37,6 +53,7 @@ function runStep(step) {
       env: childEnv,
       stdio: ['inherit', 'pipe', 'pipe'],
     });
+    currentChild = child;
     const forward = (stream, sink) =>
       stream.on('data', (chunk) => {
         output += chunk.toString();
@@ -48,7 +65,10 @@ function runStep(step) {
       output += `\n${error.message}\n`;
       resolveStep({ code: 1, output });
     });
-    child.on('close', (code) => resolveStep({ code: code ?? 1, output }));
+    child.on('close', (code) => {
+      currentChild = null;
+      resolveStep({ code: code ?? 1, output });
+    });
   });
 }
 
@@ -62,6 +82,7 @@ for (const [index, step] of steps.entries()) {
   console.log(`\n▶ Étape ${index + 1}/${steps.length} · ${step.name} (${step.id})\n`);
   const started = Date.now();
   const { code, output } = step.missing ? { code: null, output: '' } : await runStep(step);
+  if (pendingExit !== null) process.exit(pendingExit);
   const decision = decideStep({
     code,
     output,
