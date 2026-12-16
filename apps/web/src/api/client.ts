@@ -17,6 +17,8 @@ export class ApiRequestError extends Error {
   }
 }
 
+export const API_TIMEOUT_MS = 10_000;
+
 async function readJson(response: Response): Promise<unknown> {
   try {
     return await response.json();
@@ -29,7 +31,10 @@ async function readJson(response: Response): Promise<unknown> {
 export async function apiGet<T>(path: string, schema: ResponseSchema<T>): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, { credentials: 'same-origin' });
+    response = await fetch(`/api${path}`, {
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+    });
   } catch {
     throw new ApiRequestError(t('errors.network'));
   }

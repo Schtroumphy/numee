@@ -64,3 +64,17 @@ describe('useHealth', () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
   });
 });
+
+describe('apiGet : délai maximal', () => {
+  it('transmet un signal d’annulation et échoue en erreur réseau sur expiration', async () => {
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      return Promise.reject(new DOMException('timeout', 'TimeoutError'));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = renderHook(() => useHealth(), { wrapper });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(fetchMock).toHaveBeenCalled();
+    expect(result.current.error?.message.trim().length).toBeGreaterThan(0);
+  });
+});
