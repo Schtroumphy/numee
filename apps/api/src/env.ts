@@ -46,7 +46,11 @@ function uploadsDir(
   nodeEnv: string,
   baseDir: string | undefined,
 ): string {
-  const raw = source['UPLOADS_DIR']?.trim() || './uploads';
+  const configured = source['UPLOADS_DIR']?.trim();
+  if (!configured && nodeEnv === 'production') {
+    throw new Error(`${MESSAGES.invalidEnv} ${MESSAGES.missingUploadsDir}`);
+  }
+  const raw = configured || './uploads';
   if (raw.includes('\0')) throw new Error(`${MESSAGES.invalidEnv} ${MESSAGES.invalidUploadsDir}`);
   if (path.isAbsolute(raw)) return path.resolve(raw);
   if (nodeEnv === 'production') {

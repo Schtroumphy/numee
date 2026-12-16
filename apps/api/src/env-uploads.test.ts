@@ -66,6 +66,21 @@ describe('UPLOADS_DIR (CA8)', () => {
     expect(() => parseEnv(env, { baseDir: BASE_DIR })).toThrow(MESSAGES.invalidUploadsDir);
   });
 
+  it.each([undefined, '', '   '])(
+    'CA8 · production : UPLOADS_DIR absente (%j) → message « variable absente » distinct',
+    (value) => {
+      const env = { ...BASE, NODE_ENV: 'production', UPLOADS_DIR: value };
+      expect(() => parseEnv(env, { baseDir: BASE_DIR })).toThrow(MESSAGES.missingUploadsDir);
+      expect(() => parseEnv(env, { baseDir: BASE_DIR })).not.toThrow(MESSAGES.invalidUploadsDir);
+    },
+  );
+
+  it('CA8 · hors production : UPLOADS_DIR absente reste acceptée (défaut ./uploads)', () => {
+    expect(() =>
+      parseEnv({ ...BASE, NODE_ENV: 'development' }, { baseDir: BASE_DIR }),
+    ).not.toThrow();
+  });
+
   it('CA8 · production : chemin absolu accepté', () => {
     const env = parseEnv(
       { ...BASE, NODE_ENV: 'production', UPLOADS_DIR: '/data/uploads' },

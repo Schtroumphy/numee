@@ -25,6 +25,8 @@ export const MESSAGES = {
     "AUTH_TRUSTED_PROXIES doit être une liste d'IP ou de CIDR séparés par des virgules.",
   invalidImagePath: "Chemin d'image invalide.",
   invalidUploadsDir: 'UPLOADS_DIR doit être un chemin de dossier valide (absolu en production).',
+  missingUploadsDir:
+    'UPLOADS_DIR est absente : en production, définissez un chemin de dossier absolu.',
   uploadsDirNotWritable: "Le dossier d'uploads n'est pas accessible en écriture.",
   lifeDomainInUse:
     "Ce domaine contient encore des objectifs (actifs ou archivés) : supprimez-les ou déplacez-les d'abord.",
