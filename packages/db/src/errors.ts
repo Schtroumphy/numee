@@ -2,9 +2,9 @@
 export const MESSAGES = {
   missingDatabaseUrl: 'DATABASE_URL introuvable. Copiez .env.example en .env puis relancez.',
   connectionFailed: 'Connexion à la base impossible. Postgres est-il démarré (pnpm dev) ?',
-  notMigrated: 'Base non migrée. Lancez d’abord pnpm db:migrate.',
+  notMigrated: "Base non migrée. Lancez d'abord pnpm db:migrate.",
   seedInProduction: 'Le seed est interdit en production (NODE_ENV=production).',
-  unexpected: 'Erreur inattendue lors de l’accès à la base de données.',
+  unexpected: "Erreur inattendue lors de l'accès à la base de données.",
 } as const;
 
 /** Erreur dont le message est déjà destiné à l'utilisatrice (en français, sans trace). */
