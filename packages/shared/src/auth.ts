@@ -49,3 +49,15 @@ export const sessionUserSchema = z.object({
   name: z.string().nullable().optional(),
 });
 export type SessionUserOutput = z.infer<typeof sessionUserSchema>;
+
+/** Réponse de connexion et d'inscription : l'utilisateur public de la session. */
+export const sessionResponseSchema = z.object({ user: sessionUserSchema });
+export type SessionResponse = z.infer<typeof sessionResponseSchema>;
+
+/** Réponse de `GET /auth/get-session` : la session, ou `null` sans session valide. */
+export const sessionOrNullSchema = sessionResponseSchema.nullable();
+export type SessionOrNull = z.infer<typeof sessionOrNullSchema>;
+
+/** Réponse de `POST /auth/sign-out`. */
+export const signOutResponseSchema = z.object({ success: z.literal(true) });
+export type SignOutResponse = z.infer<typeof signOutResponseSchema>;
