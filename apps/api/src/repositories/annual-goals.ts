@@ -8,7 +8,9 @@ import {
 } from '@numee/db';
 import type { CreateAnnualGoalInput, UpdateAnnualGoalInput } from '@numee/shared';
 import { isSafeUploadRelativePath } from '../uploads/paths.js';
-import { GoalDomainNotFoundError, InvalidImagePathError } from './errors.js';
+import { GoalDomainNotFoundError, hasPgCode, InvalidImagePathError } from './errors.js';
+
+type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 const EDITABLE = ['year', 'domainId', 'title', 'description', 'progress'] as const;
 
@@ -28,12 +30,23 @@ function editableValues(
 export function createAnnualGoalsRepository(db: Database, userId: string) {
   const mine = (id: string) => and(eq(annualGoals.id, id), eq(annualGoals.userId, userId));
 
-  async function assertDomain(domainId: string): Promise<void> {
-    const [row] = await db
+  /**
+   * Vérifie que le domaine est le sien et le verrouille en `FOR SHARE` jusqu'à la fin de la
+   * transaction : une suppression concurrente attend (ou a déjà abouti, et le domaine est alors
+   * introuvable) au lieu de produire une violation de clé étrangère.
+   */
+  async function assertDomain(tx: Transaction, domainId: string): Promise<void> {
+    const [row] = await tx
       .select({ id: lifeDomains.id })
       .from(lifeDomains)
-      .where(and(eq(lifeDomains.id, domainId), eq(lifeDomains.userId, userId)));
+      .where(and(eq(lifeDomains.id, domainId), eq(lifeDomains.userId, userId)))
+      .for('share');
     if (!row) throw new GoalDomainNotFoundError(domainId);
+  }
+
+  /** Filet : une violation de clé étrangère résiduelle (23503) signifie que le domaine a disparu. */
+  function domainGone(error: unknown, domainId: string): unknown {
+    return hasPgCode(error, '23503') ? new GoalDomainNotFoundError(domainId) : error;
   }
 
   async function get(id: string): Promise<AnnualGoal | null> {
@@ -70,26 +83,41 @@ export function createAnnualGoalsRepository(db: Database, userId: string) {
 
     /** Crée un objectif actif à 0 %, sans image ; `GoalDomainNotFoundError` si le domaine n'est pas le sien. */
     async create(input: CreateAnnualGoalInput): Promise<AnnualGoal> {
-      await assertDomain(input.domainId);
-      const [row] = await db
-        .insert(annualGoals)
-        .values({
-          userId,
-          year: input.year,
-          domainId: input.domainId,
-          title: input.title,
-          description: input.description ?? null,
-        })
-        .returning();
-      if (!row) throw new Error('Objectif non enregistré');
-      return row;
+      try {
+        return await db.transaction(async (tx) => {
+          await assertDomain(tx, input.domainId);
+          const [row] = await tx
+            .insert(annualGoals)
+            .values({
+              userId,
+              year: input.year,
+              domainId: input.domainId,
+              title: input.title,
+              description: input.description ?? null,
+            })
+            .returning();
+          if (!row) throw new Error('Objectif non enregistré');
+          return row;
+        });
+      } catch (error) {
+        throw domainGone(error, input.domainId);
+      }
     },
 
     async update(id: string, patch: UpdateAnnualGoalInput): Promise<AnnualGoal | null> {
       const values = editableValues(patch);
       if (Object.keys(values).length === 0) return get(id);
-      if (values.domainId !== undefined) await assertDomain(values.domainId);
-      return change(id, values);
+      const { domainId } = values;
+      if (domainId === undefined) return change(id, values);
+      try {
+        return await db.transaction(async (tx) => {
+          await assertDomain(tx, domainId);
+          const [row] = await tx.update(annualGoals).set(values).where(mine(id)).returning();
+          return row ?? null;
+        });
+      } catch (error) {
+        throw domainGone(error, domainId);
+      }
     },
 
     /** Idempotent. */
@@ -97,9 +125,12 @@ export function createAnnualGoalsRepository(db: Database, userId: string) {
 
     unarchive: (id: string) => change(id, { status: 'active' }),
 
-    /** Enregistre la référence d'image (chemin relatif sûr) ; aucun effet sur le disque. */
+    /** Enregistre la référence d'image (chemin relatif sûr sous `<userId>/`) ; aucun effet sur le disque. */
     async setImage(id: string, relativePath: string): Promise<AnnualGoal | null> {
-      if (!isSafeUploadRelativePath(relativePath)) throw new InvalidImagePathError();
+      // Le fichier d'une utilisatrice vit sous `<userId>/` : jamais un chemin sous le dossier d'une autre.
+      if (!isSafeUploadRelativePath(relativePath) || !relativePath.startsWith(`${userId}/`)) {
+        throw new InvalidImagePathError();
+      }
       return change(id, { imagePath: relativePath });
     },
 

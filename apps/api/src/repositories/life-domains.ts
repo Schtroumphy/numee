@@ -6,9 +6,22 @@ import { hasPgCode, InvalidReorderError, LifeDomainInUseError } from './errors.j
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
+/** Espace de noms du verrou consultatif des domaines (première clé de `pg_advisory_xact_lock`). */
+export const DOMAINS_LOCK_NAMESPACE = 'numee:life_domains';
+
 /** Domaines de vie de l'utilisatrice courante, toujours filtrés par `user_id` (ADR 0005 §4). */
 export function createLifeDomainsRepository(db: Database, userId: string) {
   const ordered = [asc(lifeDomains.position), asc(lifeDomains.createdAt), asc(lifeDomains.id)];
+
+  /**
+   * Sérialise toutes les mutations des domaines d'une même utilisatrice (ADR 0011 §5). À prendre
+   * en premier dans chaque transaction mutante, avant tout verrou de ligne ; relâché au commit.
+   */
+  async function lockDomains(tx: Transaction): Promise<void> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${DOMAINS_LOCK_NAMESPACE}), hashtext(${userId}))`,
+    );
+  }
 
   async function list(executor: Database | Transaction = db): Promise<LifeDomain[]> {
     return executor
@@ -57,7 +70,10 @@ export function createLifeDomainsRepository(db: Database, userId: string) {
 
     /** Ajoute le domaine en fin de liste. */
     create: (input: CreateLifeDomainInput): Promise<LifeDomain> =>
-      db.transaction((tx) => insert(tx, input)),
+      db.transaction(async (tx) => {
+        await lockDomains(tx);
+        return insert(tx, input);
+      }),
 
     /** Modifie nom et emoji uniquement ; `id`, `userId`, `position` du patch sont ignorés. */
     async update(id: string, patch: UpdateLifeDomainInput): Promise<LifeDomain | null> {
@@ -79,6 +95,7 @@ export function createLifeDomainsRepository(db: Database, userId: string) {
      */
     async reorder(ids: string[]): Promise<LifeDomain[]> {
       return db.transaction(async (tx) => {
+        await lockDomains(tx);
         const current = await tx
           .select({ id: lifeDomains.id })
           .from(lifeDomains)
@@ -105,6 +122,7 @@ export function createLifeDomainsRepository(db: Database, userId: string) {
     async delete(id: string): Promise<boolean> {
       try {
         return await db.transaction(async (tx) => {
+          await lockDomains(tx);
           const [target] = await tx
             .select({ id: lifeDomains.id })
             .from(lifeDomains)
@@ -141,6 +159,7 @@ export function createLifeDomainsRepository(db: Database, userId: string) {
     /** Crée les domaines par défaut si l'utilisatrice n'en a aucun ; sinon ne fait rien. */
     async createDefaults(): Promise<LifeDomain[]> {
       return db.transaction(async (tx) => {
+        await lockDomains(tx);
         const existing = await list(tx);
         if (existing.length > 0) return existing;
         for (const domain of DEFAULT_LIFE_DOMAINS) {

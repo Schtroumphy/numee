@@ -10,6 +10,7 @@ import {
   RepositoryError,
 } from '../src/repositories/errors';
 import { createRepositories } from '../src/repositories/index';
+import { DOMAINS_LOCK_NAMESPACE } from '../src/repositories/life-domains';
 import {
   createTestContext,
   resetData,
@@ -793,9 +794,9 @@ describe('annualGoals · images (CA8)', () => {
 
   it('CA8 · setImage conserve le chemin relatif seul', async () => {
     const g = await oneGoal();
-    const updated = await goalsOf(alice).setImage(g.id, 'u/g.png');
-    expect(updated?.imagePath).toBe('u/g.png');
-    expect((await goalsOf(alice).get(g.id))?.imagePath).toBe('u/g.png');
+    const updated = await goalsOf(alice).setImage(g.id, `${alice.id}/g.png`);
+    expect(updated?.imagePath).toBe(`${alice.id}/g.png`);
+    expect((await goalsOf(alice).get(g.id))?.imagePath).toBe(`${alice.id}/g.png`);
   });
 
   it.each([
@@ -814,10 +815,10 @@ describe('annualGoals · images (CA8)', () => {
     'a'.repeat(256),
   ])('CA8 · setImage refuse %j (InvalidImagePathError), valeur inchangée', async (bad) => {
     const g = await oneGoal();
-    await goalsOf(alice).setImage(g.id, 'u/ok.png');
+    await goalsOf(alice).setImage(g.id, `${alice.id}/ok.png`);
     const error = await rejection(goalsOf(alice).setImage(g.id, bad));
     expect(error).toBeInstanceOf(InvalidImagePathError);
-    expect((await goalsOf(alice).get(g.id))?.imagePath).toBe('u/ok.png');
+    expect((await goalsOf(alice).get(g.id))?.imagePath).toBe(`${alice.id}/ok.png`);
   });
 
   it('CA8 · setImage refuse un octet nul', async () => {
@@ -828,13 +829,15 @@ describe('annualGoals · images (CA8)', () => {
 
   it("CA8 · setImage remplace l'image précédente", async () => {
     const g = await oneGoal();
-    await goalsOf(alice).setImage(g.id, 'u/un.png');
-    expect((await goalsOf(alice).setImage(g.id, 'u/deux.png'))?.imagePath).toBe('u/deux.png');
+    await goalsOf(alice).setImage(g.id, `${alice.id}/un.png`);
+    expect((await goalsOf(alice).setImage(g.id, `${alice.id}/deux.png`))?.imagePath).toBe(
+      `${alice.id}/deux.png`,
+    );
   });
 
   it('CA8 · clearImage remet null, sans référence résiduelle', async () => {
     const g = await oneGoal();
-    await goalsOf(alice).setImage(g.id, 'u/g.png');
+    await goalsOf(alice).setImage(g.id, `${alice.id}/g.png`);
     const cleared = await goalsOf(alice).clearImage(g.id);
     expect(cleared?.imagePath).toBeNull();
     expect((await dbGoals(alice.id))[0]?.imagePath).toBeNull();
@@ -847,7 +850,7 @@ describe('annualGoals · images (CA8)', () => {
 
   it("CA8 · supprimer l'objectif ne laisse aucune référence", async () => {
     const g = await oneGoal();
-    await goalsOf(alice).setImage(g.id, 'u/g.png');
+    await goalsOf(alice).setImage(g.id, `${alice.id}/g.png`);
     expect(await goalsOf(alice).delete(g.id)).toBe(true);
     expect(await dbGoals(alice.id)).toHaveLength(0);
     expect(await goalsOf(alice).get(g.id)).toBeNull();
@@ -855,14 +858,14 @@ describe('annualGoals · images (CA8)', () => {
 
   it('CA8 · aucun effet disque : le repository ne crée ni ne supprime de fichier (chemin sans fichier accepté)', async () => {
     const g = await oneGoal();
-    expect((await goalsOf(alice).setImage(g.id, 'inexistant/fichier.png'))?.imagePath).toBe(
-      'inexistant/fichier.png',
-    );
+    expect(
+      (await goalsOf(alice).setImage(g.id, `${alice.id}/inexistant/fichier.png`))?.imagePath,
+    ).toBe(`${alice.id}/inexistant/fichier.png`);
   });
 
   it('CA8 · id inconnu : null pour clearImage et setImage avec chemin valide', async () => {
     const unknown = '01900000-0000-7000-8000-0000000000aa';
-    expect(await goalsOf(alice).setImage(unknown, 'u/g.png')).toBeNull();
+    expect(await goalsOf(alice).setImage(unknown, `${alice.id}/g.png`)).toBeNull();
     expect(await goalsOf(alice).clearImage(unknown)).toBeNull();
   });
 });
@@ -911,7 +914,7 @@ describe('annualGoals · isolation entre A et B (CA7)', () => {
       title: 'Obj B',
       description: 'Privé',
     });
-    await goalsOf(bob).setImage(bobGoal.id, 'bob/secret.png');
+    await goalsOf(bob).setImage(bobGoal.id, `${bob.id}/secret.png`);
   });
 
   const bobUnchanged = async () => {
@@ -923,7 +926,7 @@ describe('annualGoals · isolation entre A et B (CA7)', () => {
       description: 'Privé',
       progress: 0,
       status: 'active',
-      imagePath: 'bob/secret.png',
+      imagePath: `${bob.id}/secret.png`,
       domainId: bobDomain.id,
       year: 2026,
     });
@@ -984,7 +987,7 @@ describe('annualGoals · isolation entre A et B (CA7)', () => {
   });
 
   it("setImage et clearImage : l'id de B donne null, B inchangé", async () => {
-    expect(await goalsOf(alice).setImage(bobGoal.id, 'alice/pirate.png')).toBeNull();
+    expect(await goalsOf(alice).setImage(bobGoal.id, `${alice.id}/pirate.png`)).toBeNull();
     expect(await goalsOf(alice).clearImage(bobGoal.id)).toBeNull();
     await bobUnchanged();
   });
@@ -1015,5 +1018,162 @@ describe('suppression de compte (CA7)', () => {
     expect(await dbGoals(alice.id)).toHaveLength(0);
     expect((await domainsOf(bob).list()).map((d) => d.id)).toEqual([b1!.id]);
     expect((await goalsOf(bob).listByYear(2026)).map((g) => g.id)).toEqual([goalB.id]);
+  });
+});
+
+describe('lifeDomains · concurrence (verrou consultatif par utilisatrice)', () => {
+  const positions = async (u: SeededUser) => (await domainsOf(u).list()).map((d) => d.position);
+  const dense = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+  it('deux createDefaults simultanés : 6 domaines, pas 12', async () => {
+    await Promise.all([domainsOf(alice).createDefaults(), domainsOf(alice).createDefaults()]);
+    expect(await dbDomains(alice.id)).toHaveLength(DEFAULT_LIFE_DOMAINS.length);
+    expect(await positions(alice)).toEqual(dense(DEFAULT_LIFE_DOMAINS.length));
+  });
+
+  it('N create simultanés : positions denses 0..n-1, aucun doublon', async () => {
+    const n = 12;
+    await Promise.all(
+      Array.from({ length: n }, (_, i) => domainsOf(alice).create({ name: `D${i}` })),
+    );
+    expect(await positions(alice)).toEqual(dense(n));
+  });
+
+  it('delete simultanés de domaines différents : tous aboutissent, positions retassées, pas de 40P01', async () => {
+    const ds = await makeDomains(alice, 'a', 'b', 'c', 'd', 'e', 'f');
+    const results = await Promise.allSettled([
+      domainsOf(alice).delete(ds[1]!.id),
+      domainsOf(alice).delete(ds[2]!.id),
+      domainsOf(alice).delete(ds[4]!.id),
+    ]);
+    for (const r of results) {
+      expect(r.status === 'rejected' ? pgCode(r.reason) : null).toBeNull();
+      expect(r).toMatchObject({ status: 'fulfilled', value: true });
+    }
+    expect((await domainsOf(alice).list()).map((d) => d.name)).toEqual(['a', 'd', 'f']);
+    expect(await positions(alice)).toEqual(dense(3));
+  });
+
+  it('delete simultanés du même domaine : un true, un false, positions denses', async () => {
+    const ds = await makeDomains(alice, 'a', 'b', 'c');
+    const results = await Promise.all([
+      domainsOf(alice).delete(ds[0]!.id),
+      domainsOf(alice).delete(ds[0]!.id),
+    ]);
+    expect(results.sort()).toEqual([false, true]);
+    expect(await positions(alice)).toEqual(dense(2));
+  });
+
+  it('create pendant un reorder : jamais de doublon de position ni de mise à jour perdue', async () => {
+    for (let round = 0; round < 8; round++) {
+      await resetData(ctx.pool);
+      alice = await seedUser(ctx.db, `alice${round}@example.test`, 'Europe/Paris');
+      const ds = await makeDomains(alice, 'a', 'b', 'c');
+      const ids = ds.map((d) => d.id).reverse();
+      const [reordered, created] = await Promise.allSettled([
+        domainsOf(alice).reorder(ids),
+        domainsOf(alice).create({ name: 'neuf' }),
+      ]);
+      expect(created.status).toBe('fulfilled');
+      if (reordered.status === 'rejected') {
+        // Le create a gagné la course : la liste fournie est périmée, refus propre (pas d'erreur SQL).
+        expect(reordered.reason).toBeInstanceOf(InvalidReorderError);
+      }
+      expect(await positions(alice)).toEqual(dense(4));
+    }
+  });
+
+  it('reorder simultanés : positions denses, dernier écrit gagne sans interblocage', async () => {
+    const ds = await makeDomains(alice, 'a', 'b', 'c', 'd');
+    const ids = ds.map((d) => d.id);
+    const results = await Promise.allSettled([
+      domainsOf(alice).reorder([...ids].reverse()),
+      domainsOf(alice).reorder([ids[1]!, ids[0]!, ids[3]!, ids[2]!]),
+      domainsOf(alice)
+        .create({ name: 'e' })
+        .then(() => []),
+    ]);
+    for (const r of results) {
+      if (r.status === 'rejected') expect(r.reason).toBeInstanceOf(InvalidReorderError);
+    }
+    expect(await positions(alice)).toEqual(dense(5));
+  });
+
+  it('deux utilisatrices différentes ne se bloquent pas ; la même attend le verrou', async () => {
+    const holder = await ctx.pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('select pg_advisory_xact_lock(hashtext($1), hashtext($2))', [
+        DOMAINS_LOCK_NAMESPACE,
+        alice.id,
+      ]);
+      // Bob n'est pas gêné par le verrou d'Alice.
+      await expect(domainsOf(bob).create({ name: 'B' })).resolves.toMatchObject({ name: 'B' });
+      // Alice attend la fin de la transaction qui tient son verrou.
+      let done = false;
+      const pending = domainsOf(alice)
+        .create({ name: 'A' })
+        .then((d) => {
+          done = true;
+          return d;
+        });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(done).toBe(false);
+      await holder.query('COMMIT');
+      await expect(pending).resolves.toMatchObject({ name: 'A', position: 0 });
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      holder.release();
+    }
+  });
+});
+
+describe("annualGoals · image sous le dossier de l'utilisatrice et domaine supprimé en concurrence", () => {
+  it("setImage refuse un chemin sous le dossier d'une autre utilisatrice", async () => {
+    const [d] = await makeDomains(alice, 'Santé');
+    const g = await goalsOf(alice).create({ year: 2026, domainId: d!.id, title: 'T' });
+    for (const bad of [`${bob.id}/x.jpg`, 'x.jpg', `${alice.id}x/y.jpg`, `${alice.id}`]) {
+      const error = await rejection(goalsOf(alice).setImage(g.id, bad));
+      expect(error).toBeInstanceOf(InvalidImagePathError);
+    }
+    expect((await goalsOf(alice).get(g.id))?.imagePath).toBeNull();
+    expect((await goalsOf(alice).setImage(g.id, `${alice.id}/x.jpg`))?.imagePath).toBe(
+      `${alice.id}/x.jpg`,
+    );
+  });
+
+  /** Supprime le domaine dans une transaction ouverte, lance `action`, puis valide la suppression. */
+  async function withDomainBeingDeleted<T>(domainId: string, action: () => Promise<T>) {
+    const client = await ctx.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('DELETE FROM life_domains WHERE id = $1', [domainId]);
+      const pending = rejection(action());
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await client.query('COMMIT');
+      return await pending;
+    } finally {
+      await client.query('ROLLBACK').catch(() => undefined);
+      client.release();
+    }
+  }
+
+  it("create : domaine supprimé entre la vérification et l'écriture → GoalDomainNotFoundError", async () => {
+    const [d] = await makeDomains(alice, 'Santé');
+    const error = await withDomainBeingDeleted(d!.id, () =>
+      goalsOf(alice).create({ year: 2026, domainId: d!.id, title: 'T' }),
+    );
+    expect(error).toBeInstanceOf(GoalDomainNotFoundError);
+    expect(await dbGoals(alice.id)).toHaveLength(0);
+  });
+
+  it('update : domaine cible supprimé en concurrence → GoalDomainNotFoundError, objectif inchangé', async () => {
+    const [d, target] = await makeDomains(alice, 'Santé', 'Voyages');
+    const g = await goalsOf(alice).create({ year: 2026, domainId: d!.id, title: 'T' });
+    const error = await withDomainBeingDeleted(target!.id, () =>
+      goalsOf(alice).update(g.id, { domainId: target!.id }),
+    );
+    expect(error).toBeInstanceOf(GoalDomainNotFoundError);
+    expect((await goalsOf(alice).get(g.id))?.domainId).toBe(d!.id);
   });
 });
