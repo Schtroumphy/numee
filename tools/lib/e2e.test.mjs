@@ -11,6 +11,7 @@ import {
   decidePorts,
   parseBrowserDryRun,
   resolveE2eConfig,
+  withDatabase,
 } from './e2e.mjs';
 
 const base = {
@@ -211,5 +212,28 @@ describe('describeProbeFailure (cause réelle de la sonde navigateur)', () => {
     expect(msg).toMatch(/pnpm install/);
     expect(msg).toMatch(/boom/);
     expect(msg).not.toMatch(/n'est pas installé/);
+  });
+});
+
+describe('URL e2e dérivée de DATABASE_URL (paramètres de requête)', () => {
+  it('withDatabase écarte le query et le fragment', () => {
+    expect(
+      withDatabase('postgresql://numee:pw@localhost:5432/numee?sslmode=disable#x', 'numee_e2e'),
+    ).toBe('postgresql://numee:pw@localhost:5432/numee_e2e');
+  });
+  it('DATABASE_URL avec ?sslmode=disable : la dérivation réussit, sans query', () => {
+    const config = resolveE2eConfig({
+      ...base,
+      DATABASE_URL: 'postgresql://numee:pw@localhost:5432/numee?sslmode=disable',
+    });
+    expect(config.databaseUrl).toBe('postgresql://numee:pw@localhost:5432/numee_e2e');
+  });
+  it('une E2E_DATABASE_URL explicite avec un paramètre reste refusée', () => {
+    expect(() =>
+      resolveE2eConfig({
+        ...base,
+        E2E_DATABASE_URL: 'postgresql://numee:pw@localhost:5432/x_e2e?sslmode=disable',
+      }),
+    ).toThrow(/Refus/);
   });
 });

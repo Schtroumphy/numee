@@ -29,7 +29,9 @@ function readPort(env, name, fallback) {
 }
 
 /**
- * Remplace la base d'une URL PostgreSQL (pur).
+ * Remplace la base d'une URL PostgreSQL (pur) et écarte les paramètres de requête et le fragment :
+ * l'URL e2e dérivée ne reprend jamais ceux de DATABASE_URL (ex. `?sslmode=disable`, `?host=…`).
+ * Une E2E_DATABASE_URL explicite n'y passe pas : `assertE2eTarget` refuse tout paramètre.
  * @param {string} url
  * @param {string} database
  * @returns {string}
@@ -37,6 +39,8 @@ function readPort(env, name, fallback) {
 export function withDatabase(url, database) {
   const parsed = new URL(url);
   parsed.pathname = `/${database}`;
+  parsed.search = '';
+  parsed.hash = '';
   return parsed.toString();
 }
 
