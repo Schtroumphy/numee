@@ -7,6 +7,7 @@ argument-hint: "<id-beads>"
 
 1. Vérifie : branche mergée dans `develop`, worktree supprimé, doc commitée, tests verts.
 2. `bd close $ARGUMENTS --reason "<résumé en une ligne>"`.
-3. Crée les tâches de suivi découvertes (`bd create … --deps discovered-from:$ARGUMENTS`) et les faits durables (`bd remember "…"`).
-4. `bd ready` : liste ce qui est débloqué.
-5. Résumé pour Prysca (5 lignes max) : ce qui est livré, tests, lien doc vivante, ce qui est débloqué, prochaine commande suggérée (`/task`).
+3. `bd dolt push` (état beads uniquement ; échec → note, continue).
+4. Crée les tâches de suivi découvertes (`bd create … --deps discovered-from:$ARGUMENTS`) et les faits durables (`bd remember "…"`).
+5. `bd ready` : liste ce qui est débloqué.
+6. Résumé en 3 lignes (livré, tests, doc vivante). **N'attends pas de réponse** : enchaîne sur la tâche suivante de `bd ready` si on est en `/autopilot` ou `/task` sans argument.

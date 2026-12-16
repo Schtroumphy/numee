@@ -1,14 +1,13 @@
 {
-  "permissions": {
-    "deny": [
-      "Bash(git push:*)",
-      "Bash(bd dolt push:*)"
-    ]
-  },
   "hooks": {
     "SessionStart": [
       {
-        "hooks": [{ "command": "bd prime --hook-json", "type": "command" }],
+        "hooks": [
+          {
+            "command": "bd prime --hook-json",
+            "type": "command"
+          }
+        ],
         "matcher": ""
       }
     ]
