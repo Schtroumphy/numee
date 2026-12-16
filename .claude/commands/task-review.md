@@ -1,6 +1,6 @@
 ---
 description: Étape 7 - revue de code guidée par Prysca dans Plannotator ; l'architecte traite chaque commentaire jusqu'à validation.
-argument-hint: '<id-beads>'
+argument-hint: "<id-beads>"
 ---
 
 Étape 7 pour `$ARGUMENTS`. Prérequis : tests verts.
