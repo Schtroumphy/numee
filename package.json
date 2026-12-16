@@ -28,6 +28,7 @@
     "test": "pnpm test:tools && pnpm --filter \"./packages/*\" --filter \"./apps/*\" --if-present test",
     "test:int": "node tools/test-int.mjs",
     "test:e2e": "node tools/e2e.mjs",
+    "ci:local": "node tools/ci-local.mjs",
     "e2e:install": "node tools/e2e-install.mjs"
   },
   "devDependencies": {
