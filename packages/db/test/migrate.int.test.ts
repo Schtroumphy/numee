@@ -12,6 +12,11 @@ import { existsSync } from 'node:fs';
 
 let pool: pg.Pool;
 
+/** Nom de la base de test, dérivé de l'URL (pas de valeur en dur). */
+function testDbName(): string {
+  return decodeURIComponent(new URL(testDatabaseUrl()).pathname.slice(1));
+}
+
 async function journal(): Promise<string> {
   const rows = await q(
     pool,
@@ -102,7 +107,7 @@ describe('migrations (CA1, CA2)', () => {
 
   it('CA1 · db:migrate sur une base vide la migre et retourne 0', async () => {
     const url = urlForDatabase(testDatabaseUrl(), 'numee_migrate_fresh_test');
-    const admin = createTestPool(urlForDatabase(testDatabaseUrl(), 'numee_test'));
+    const admin = createTestPool(urlForDatabase(testDatabaseUrl(), testDbName()));
     await admin
       .query('DROP DATABASE IF EXISTS numee_migrate_fresh_test WITH (FORCE)')
       .catch(() => undefined);
@@ -121,7 +126,7 @@ describe('migrations (CA1, CA2)', () => {
         expect.arrayContaining(['users', 'user_settings']),
       );
     } finally {
-      const cleanup = createTestPool(urlForDatabase(testDatabaseUrl(), 'numee_test'));
+      const cleanup = createTestPool(urlForDatabase(testDatabaseUrl(), testDbName()));
       await cleanup.query('DROP DATABASE IF EXISTS numee_migrate_fresh_test WITH (FORCE)');
       await cleanup.end();
     }

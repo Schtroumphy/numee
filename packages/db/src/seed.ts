@@ -14,11 +14,17 @@ export const DEMO_EMAIL = 'demo@numee.local';
  * - mois exemple.
  * Le compte de démo n'a pas d'identifiants : le mot de passe sera posé par la tâche d'auth.
  */
+/** Vrai pour `production` ou `prod`, quelle que soit la casse. */
+export function isProductionEnv(nodeEnv: string | undefined): boolean {
+  const value = nodeEnv?.trim().toLowerCase();
+  return value === 'production' || value === 'prod';
+}
+
 export async function runSeed(
   databaseUrl: string,
   nodeEnv: string | undefined = process.env['NODE_ENV'],
 ): Promise<void> {
-  if (nodeEnv === 'production') throw new DatabaseConfigError(MESSAGES.seedInProduction);
+  if (isProductionEnv(nodeEnv)) throw new DatabaseConfigError(MESSAGES.seedInProduction);
 
   const { db, close } = createDb(databaseUrl);
   try {
