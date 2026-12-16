@@ -26,7 +26,7 @@
     "db:migrate": "pnpm --filter @numee/db db:migrate",
     "db:seed": "pnpm --filter @numee/db db:seed",
     "test": "pnpm test:tools && pnpm --filter \"./packages/*\" --filter \"./apps/*\" --if-present test",
-    "test:int": "pnpm --filter @numee/db test:int && pnpm --filter @numee/api test:int",
+    "test:int": "node tools/test-int.mjs",
     "test:e2e": "node tools/e2e.mjs",
     "e2e:install": "node tools/e2e-install.mjs"
   },

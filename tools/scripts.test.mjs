@@ -43,11 +43,14 @@ function runScript(script, args = []) {
 }
 
 describe('CA5 · .env absent', () => {
-  it.each(['dev.mjs', 'deploy-local.mjs'])('CA5 · %s échoue avec le message français', (script) => {
-    const { code, out } = runScript(script);
-    expect(code).toBe(1);
-    expect(out).toContain(MSG_ENV);
-  });
+  it.each(['dev.mjs', 'deploy-local.mjs', 'test-int.mjs', 'e2e.mjs', 'ci-local.mjs'])(
+    'CA5 · %s échoue avec le message français',
+    (script) => {
+      const { code, out } = runScript(script);
+      expect(code).toBe(1);
+      expect(out).toContain(MSG_ENV);
+    },
+  );
 });
 
 describe('CA8 · squelettes de sauvegarde', () => {
