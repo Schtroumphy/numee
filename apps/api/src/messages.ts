@@ -23,6 +23,13 @@ export const MESSAGES = {
     "AUTH_TRUSTED_ORIGINS doit être une liste d'origines http(s) séparées par des virgules.",
   invalidTrustedProxies:
     "AUTH_TRUSTED_PROXIES doit être une liste d'IP ou de CIDR séparés par des virgules.",
+  invalidImagePath: "Chemin d'image invalide.",
+  invalidUploadsDir: 'UPLOADS_DIR doit être un chemin de dossier valide (absolu en production).',
+  uploadsDirNotWritable: "Le dossier d'uploads n'est pas accessible en écriture.",
+  lifeDomainInUse:
+    'Ce domaine contient des objectifs : archivez-les ou déplacez-les avant de le supprimer.',
+  invalidReorder: 'Liste de domaines invalide pour le réordonnancement.',
+  domainNotFound: 'Domaine introuvable.',
 } as const;
 
 /** Codes d'erreur stables (champ `error` de la réponse). */
