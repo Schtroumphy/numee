@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>numee-k4g.1 — Domaine de charge</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:18px/1.5 system-ui;background:#faf6ee;color:#4a443d}
+section{display:none;min-height:100vh;box-sizing:border-box;padding:3rem 4rem}
+section.on{display:block}h1,h2{color:#5f7f5a}.card{background:#fff;border-radius:12px;padding:1rem 1.5rem;margin:.6rem 0}
+nav{position:fixed;bottom:1rem;right:1.5rem;font-size:.85rem;color:#8a8278}
+table{border-collapse:collapse;background:#fff;font-size:.85em}td,th{border:1px solid #e3dccf;padding:.25rem .6rem;text-align:left}
+li{margin:.25rem 0}code{background:#efe9dc;padding:0 .25rem;border-radius:4px}
+</style></head><body>
+<section class="on"><h1>numee-k4g.1 · Domaine : score de charge, capacité, niveaux, alerte d'enchaînement</h1>
+<p>2026-12-16 · branche <code>feature/numee-k4g.1-score-charge</code> · <a href="../../specs/numee-k4g.1.md">spec</a> · <a href="../../adr/0010-domaine-charge.md">ADR 0010</a> · epic Semaine P2 (numee-k4g)</p>
+<p>Pas de capture d'écran : incrément de domaine pur, sans interface.</p></section>
+
+<section><h2>Le besoin</h2>
+<p><em>En tant qu'utilisatrice, je veux que chaque semaine ait un score de charge comparé à ma capacité réelle (jours off déduits), avec un niveau vert / ambre / rouge et une alerte quand deux semaines rouges s'enchaînent, afin de ne pas me surcharger.</em></p>
+<ul>
+<li>CA1 : un élément perso rapporte ses points (0 à 5) ; un événement externe, 1 point par tranche de 2 h entamée.</li>
+<li>CA2 : le score d'une semaine est la somme des points de ses éléments.</li>
+<li>CA3-CA4 : capacité = seuil × jours ouvrés non off ÷ jours ouvrés, seuil propre à chaque utilisatrice (défaut 12).</li>
+<li>CA5-CA6 : niveaux vert / ambre / rouge, cas de la capacité nulle.</li>
+<li>CA7-CA8 : alerte sur deux semaines rouges adjacentes, semaine d'arrivée proposée.</li>
+</ul></section>
+
+<section><h2>Ce qui a changé</h2>
+<div class="card"><b>Avant</b> : aucune règle de charge dans <code>packages/domain</code> (squelette).<br>
+<b>Après</b> : module <code>packages/domain/src/load</code>, fonctions pures sans <code>Date</code>, horloge, aléa ni I/O, exposées par <code>index.ts</code>. Aucun écran.</div>
+<table><tr><th>Module</th><th>Rôle</th></tr>
+<tr><td><code>types.ts</code>, <code>errors.ts</code></td><td>Types JSON-sérialisables, constantes (70, 100, 120 min), <code>LoadInputError</code> typée</td></tr>
+<tr><td><code>dates.ts</code></td><td>Dates calendaires et instants ISO analysés en entiers</td></tr>
+<tr><td><code>points.ts</code></td><td><code>itemPoints</code>, <code>externalEventPoints</code>, <code>defaultPointsFor</code></td></tr>
+<tr><td><code>capacity.ts</code></td><td><code>computeWeekCapacity</code></td></tr>
+<tr><td><code>level.ts</code></td><td><code>levelFor</code>, <code>fillRatio</code>, <code>compareFill</code></td></tr>
+<tr><td><code>week.ts</code></td><td><code>computeWeekLoad</code> (score, capacité, niveau, raisons)</td></tr>
+<tr><td><code>streak.ts</code></td><td><code>findRedChainAlerts</code>, <code>crossedIntoRed</code></td></tr>
+<tr><td><code>move.ts</code></td><td><code>proposeMove</code></td></tr></table></section>
+
+<section><h2>Schéma d'architecture</h2><pre class="mermaid">flowchart LR
+  Items[éléments perso et événements externes] --> P[points.ts]
+  P --> W[week.ts · score]
+  Set[seuil, jours ouvrés, jours off] --> C[capacity.ts]
+  W --> L[level.ts · niveau et ratio]
+  C --> L
+  L --> S[streak.ts · chaînes rouges]
+  S --> M[move.ts · proposeMove]
+  L --> M
+  Web[k4g.7 jauge · k6b.6 mois] -.à venir.-> W
+  Api[API : charge prévue, bilan] -.à venir.-> W
+  Lint[ESLint domain-isolation] -. interdit I/O, Date, imports sortants .-> P</pre></section>
+
+<section><h2>Flux</h2><pre class="mermaid">sequenceDiagram
+  participant A as Appelant (web ou API)
+  participant D as domaine load
+  A->>D: computeWeekLoad(items, weekDays, daysOff, threshold)
+  D-->>A: score, capacité, niveau, ratio
+  A->>A: trie les semaines par weekStart
+  A->>D: findRedChainAlerts(weeks)
+  D-->>A: alertes (seconde rouge d'une paire)
+  A->>D: proposeMove(alerte, semaines du mois)
+  D-->>A: semaine la plus légère, ou null</pre>
+<div class="card">Exemples chiffrés de la spec.<br>
+<b>Niveaux (capacité 100)</b> : 69 % vert, 70 % ambre, 100 % ambre, 101 % rouge. Seuil 12 : 8 (66,7 %) vert, 9 (75 %) ambre, 12 ambre, 13 (108,3 %) rouge. Capacité 9,6 : 6 vert, 7 ambre, 9 ambre, 10 (104,2 %) rouge.<br>
+<b>Tranches de 2 h</b> : 0 min → 0 ; 1 min → 1 ; 2 h → 1 ; 2 h 01 → 2 ; 4 h → 2 ; 4 h 01 → 3 ; 6 h → 3.<br>
+<b>Capacité</b> : 12 × 4 ÷ 5 = 9,6 (un jour off sur 5) ; 12 × 2 ÷ 3 = 8 ; 5 off sur 5 → 0.<br>
+<b>Semaine</b> : 1 + 2 + 0 + 0 + 2 (3 h) = 5.<br>
+<b>Chaînes</b> : [R,R] → alerte sur la 2e ; [R,R,V] → 2e seulement ; [R,V,R] → aucune ; [R,R,R] → 2e et 3e ; [R,R,V,R,R] → 2e et 5e.</div></section>
+
+<section><h2>Données</h2><p>Aucun changement de schéma : le domaine reçoit le seuil et les jours off en entrée, rien n'est persisté.</p>
+<pre class="mermaid">erDiagram
+  USER_SETTINGS ||--|| WEEK_CAPACITY_INPUT : "seuil (défaut 12), fourni par l'appelant"</pre></section>
+
+<section><h2>⚠️ Points critiques</h2>
+<p><b>Décisions par défaut (label <code>a-confirmer</code>)</b>, à valider par Prysca :</p>
+<ol>
+<li>Bornes inclusives : 70 % et 100 % exactement sont ambre, rouge au-delà de 100 %.</li>
+<li>Capacité non arrondie (9,6 reste 9,6), niveau décidé en entiers, jamais sur le pourcentage affiché.</li>
+<li>Capacité nulle : vert si score 0, rouge sinon.</li>
+<li>Événement externe de 0 min = 0 point.</li>
+<li>Chaîne de trois rouges : alerte sur chaque rouge suivante (2 alertes).</li>
+<li>« D'affilée » = semaines calendaires adjacentes (7 jours exactement), d'un mois à l'autre.</li>
+<li>Destination du déplacement = semaine la plus légère du mois en % de remplissage, hors semaine en alerte.</li>
+</ol>
+<p><b>Limites et dette</b> :</p>
+<ul>
+<li>Événement externe sur plusieurs jours : rattaché à la semaine de son début, il pèse entièrement sur elle.</li>
+<li>Événement « toute la journée » ou sans heure de fin : traité par l'appelant.</li>
+<li><code>findRedChainAlerts</code> exige une suite triée par <code>weekStart</code> (sinon <code>unordered-weeks</code>) : précondition pour numee-k4g.7 et numee-k6b.6.</li>
+<li>Consommateurs web et API non faits : numee-k4g.7 et numee-k6b.6. Le choix de l'élément à déplacer reste hors périmètre.</li>
+</ul></section>
+
+<section><h2>Tests</h2><ul>
+<li>Unitaires : 815 au total, dont 288 pour le domaine ; couverture domaine 100 % (203/203 statements, 170/170 branches), seuil 100 % imposé sur <code>src/load/**</code>.</li>
+<li>Intégration : 119.</li><li>E2E : 7.</li>
+<li><code>pnpm ci:local</code> : exit 0.</li>
+<li>Isolation ESLint : tests dédiés (<code>tools/eslint/domain-isolation.test.mjs</code>) et mutation manuelle (retrait du bloc d'isolation, échecs constatés). Parité des clés <code>loadPoints</code> (Zod) et <code>LOAD_ITEM_TYPES</code> testée.</li></ul></section>
+
+<section><h2>Décisions</h2><ul>
+<li><a href="../../adr/0010-domaine-charge.md">ADR 0010 · Modélisation de la charge dans packages/domain</a> : entrées discriminées par <code>kind</code>, niveaux par produits entiers, erreurs typées <code>LoadInputError</code>, sorties en codes (libellés côté web), isolation ESLint, <code>@numee/domain</code> en devDependency de shared pour la parité des types.</li>
+<li>Isolation : règle locale <code>domain-isolation/no-escaping-relative-import</code> (<code>tools/eslint/domain-isolation.mjs</code>), qui résout chaque import relatif à toute profondeur et refuse ceux qui sortent de <code>packages/domain/src</code>.</li></ul></section>
+
+<section><h2>Et ensuite</h2><ul>
+<li>numee-k4g.7 : jauge de charge et alertes (US-S5).</li>
+<li>numee-k6b.6 : semaines du mois colorées par charge en direct (US-M5).</li>
+<li>Les deux devront trier les semaines avant <code>findRedChainAlerts</code>.</li></ul></section>
+<nav id="n"></nav>
+<script type="module">
+import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});
+const s=[...document.querySelectorAll('section')];let i=0;
+const go=k=>{i=Math.max(0,Math.min(s.length-1,k));s.forEach((e,j)=>e.classList.toggle('on',j===i));n.textContent=`${i+1} / ${s.length} · ← →`};
+addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key))go(i+1);if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);if(e.key==='Home')go(0);if(e.key==='End')go(s.length-1)});go(0);
+</script></body></html>

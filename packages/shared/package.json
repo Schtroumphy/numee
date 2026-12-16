@@ -7,6 +7,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@numee/domain": "workspace:*",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   },
