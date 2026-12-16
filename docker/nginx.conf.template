@@ -15,6 +15,16 @@ server {
     proxy_set_header X-Forwarded-Proto $scheme;
   }
 
+  # Assets versionnés : un fichier manquant est un 404, jamais le repli SPA.
+  location /assets/ {
+    try_files $uri =404;
+  }
+
+  # Document HTML : toujours revalidé pour ne pas servir d'anciens hashes d'assets.
+  location = /index.html {
+    add_header Cache-Control "no-cache";
+  }
+
   # Repli SPA
   location / {
     try_files $uri /index.html;
