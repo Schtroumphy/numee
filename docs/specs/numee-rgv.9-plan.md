@@ -4,7 +4,7 @@ Branche `feature/numee-rgv.9-ui-auth` · ADR : `docs/adr/0008-ui-auth-web.md` ·
 
 ## Décision imposée : token d'erreur (label `a-confirmer`)
 
-Conflit spec (token dédié) / brief (`ink` sans rouge) tranché : tokens `--color-error: #7a1f5c` et `--color-error-bg: #f8e4f0`, teinte prune (~323°) nettement distincte du rouge de charge (~6°). Ratios WCAG calculés : error/error-bg 7,96:1 ; error/surface 9,64:1 ; error/canvas 8,71:1 (seuil 4,5:1). Ajoutés aux paires de `contrast.test.ts`. Erreur jamais portée par la couleur seule (icône + texte + bordure épaisse, `role="alert"`). Le garde-fou « rouge/ambre/vert réservés à la charge » reste vert et est étendu (pas assoupli) aux nouveaux dossiers. Palette à confirmer avec la maquette.
+Conflit spec (token dédié) / brief (`ink` sans rouge) tranché : tokens `--color-error: #5b2a86` et `--color-error-bg: #ece4f8`, teinte violette (~272°, écart >= 94° de toute teinte de charge ; la prune ~323° d'origine n'était qu'à 43° du rouge, corrigé en phase C). Ratios WCAG calculés : error/error-bg 8,03:1 ; error/surface 9,90:1 ; error/canvas 8,94:1 (seuil 4,5:1). Ajoutés aux paires de `contrast.test.ts`. Erreur jamais portée par la couleur seule (icône + texte + bordure épaisse, `role="alert"`). Le garde-fou « rouge/ambre/vert réservés à la charge » reste vert et est étendu (pas assoupli) aux nouveaux dossiers. Palette à confirmer avec la maquette.
 
 ## Étapes (un commit chacune, gitmoji + `Refs: numee-rgv.9`, en-tête ≤ 72 car.)
 
