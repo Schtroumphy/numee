@@ -347,3 +347,60 @@ describe('schémas de sortie', () => {
     expect(annualGoalSchema.safeParse({ ...goal, progress: 12.5 }).success).toBe(false);
   });
 });
+
+describe('longueurs en points de code Unicode (comme char_length SQL)', () => {
+  // Famille (7 points de code) + drapeau arc-en-ciel (4) = 11 points de code, 17 unités UTF-16.
+  const ZWJ_EMOJI = '👨‍👩‍👧‍👦🏳️‍🌈';
+
+  it('le jeu de test : 11 points de code, plus de 16 unités UTF-16', () => {
+    expect([...ZWJ_EMOJI]).toHaveLength(11);
+    expect(ZWJ_EMOJI.length).toBeGreaterThan(LIFE_DOMAIN_EMOJI_MAX);
+  });
+
+  it('emoji ZWJ de 11 points de code accepté (≤ 16), 17 points de code refusé', () => {
+    const ok = createLifeDomainSchema.safeParse({ name: 'Santé', emoji: ZWJ_EMOJI });
+    expect(ok.success && ok.data.emoji).toBe(ZWJ_EMOJI);
+    const tooLong = createLifeDomainSchema.safeParse({ name: 'Santé', emoji: '😀'.repeat(17) });
+    expect(messages(tooLong)).toEqual(["L'emoji est trop long."]);
+    expect(createLifeDomainSchema.safeParse({ name: 'S', emoji: '😀'.repeat(16) }).success).toBe(
+      true,
+    );
+  });
+
+  it('nom : 40 emojis acceptés, 41 refusés', () => {
+    expect(
+      createLifeDomainSchema.safeParse({ name: '😀'.repeat(LIFE_DOMAIN_NAME_MAX) }).success,
+    ).toBe(true);
+    expect(
+      createLifeDomainSchema.safeParse({ name: '😀'.repeat(LIFE_DOMAIN_NAME_MAX + 1) }).success,
+    ).toBe(false);
+  });
+
+  it('titre et description comptés en points de code', () => {
+    const base = { year: 2026, domainId: DOMAIN_ID };
+    expect(
+      createAnnualGoalSchema.safeParse({ ...base, title: '😀'.repeat(GOAL_TITLE_MAX) }).success,
+    ).toBe(true);
+    expect(
+      createAnnualGoalSchema.safeParse({ ...base, title: '😀'.repeat(GOAL_TITLE_MAX + 1) }).success,
+    ).toBe(false);
+    expect(
+      createAnnualGoalSchema.safeParse({
+        ...base,
+        title: 'T',
+        description: '😀'.repeat(GOAL_DESCRIPTION_MAX),
+      }).success,
+    ).toBe(true);
+    expect(
+      createAnnualGoalSchema.safeParse({
+        ...base,
+        title: 'T',
+        description: '😀'.repeat(GOAL_DESCRIPTION_MAX + 1),
+      }).success,
+    ).toBe(false);
+  });
+
+  it('écart documenté avec btrim : Zod retire aussi NBSP, un nom de NBSP seuls est refusé', () => {
+    expect(createLifeDomainSchema.safeParse({ name: '  ' }).success).toBe(false);
+  });
+});

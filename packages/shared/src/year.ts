@@ -14,6 +14,17 @@ export const GOAL_YEAR_MIN = 2000;
 export const GOAL_YEAR_MAX = 2100;
 export const GOAL_STATUS_VALUES = ['active', 'archived'] as const;
 
+/**
+ * Longueur en points de code Unicode, comme `char_length` de Postgres (et non en unités UTF-16 :
+ * un emoji hors plan de base compterait pour 2).
+ */
+const codePoints = (value: string): number => [...value].length;
+
+/**
+ * `trim()` de Zod retire tout espace Unicode (NBSP, U+2028…) alors que le CHECK SQL ne `btrim`
+ * que ` \t\r\n` : Zod est donc plus strict que la base (une valeur faite de NBSP est refusée ici,
+ * acceptée en SQL). Écart accepté, la base reste le filet de sécurité (ADR 0011 §6).
+ */
 const yearMessage = `L'année doit être comprise entre ${GOAL_YEAR_MIN} et ${GOAL_YEAR_MAX}.`;
 const progressMessage = `La progression doit être un entier entre ${GOAL_PROGRESS_MIN} et ${GOAL_PROGRESS_MAX}.`;
 
@@ -21,8 +32,8 @@ const domainName = z
   .string()
   .trim()
   .min(1, 'Le nom du domaine est obligatoire.')
-  .max(
-    LIFE_DOMAIN_NAME_MAX,
+  .refine(
+    (value) => codePoints(value) <= LIFE_DOMAIN_NAME_MAX,
     `Le nom du domaine est trop long (${LIFE_DOMAIN_NAME_MAX} caractères maximum).`,
   );
 
@@ -30,7 +41,7 @@ const domainName = z
 const emoji = z
   .string()
   .trim()
-  .max(LIFE_DOMAIN_EMOJI_MAX, "L'emoji est trop long.")
+  .refine((value) => codePoints(value) <= LIFE_DOMAIN_EMOJI_MAX, "L'emoji est trop long.")
   .transform((value) => (value === '' ? null : value))
   .nullable();
 
@@ -46,13 +57,16 @@ const title = z
   .string({ error: "Le titre de l'objectif est obligatoire." })
   .trim()
   .min(1, "Le titre de l'objectif est obligatoire.")
-  .max(GOAL_TITLE_MAX, `Le titre est trop long (${GOAL_TITLE_MAX} caractères maximum).`);
+  .refine(
+    (value) => codePoints(value) <= GOAL_TITLE_MAX,
+    `Le titre est trop long (${GOAL_TITLE_MAX} caractères maximum).`,
+  );
 
 const description = z
   .string()
   .trim()
-  .max(
-    GOAL_DESCRIPTION_MAX,
+  .refine(
+    (value) => codePoints(value) <= GOAL_DESCRIPTION_MAX,
     `La description est trop longue (${GOAL_DESCRIPTION_MAX} caractères maximum).`,
   )
   .transform((value) => (value === '' ? null : value))
