@@ -1160,7 +1160,7 @@ describe("annualGoals · image sous le dossier de l'utilisatrice et domaine supp
     }
   }
 
-  it("create : domaine supprimé entre la vérification et l'écriture → GoalDomainNotFoundError", async () => {
+  it('create : domaine supprimé pendant la transaction (verrou FOR SHARE) → GoalDomainNotFoundError', async () => {
     const [d] = await makeDomains(alice, 'Santé');
     const error = await withDomainBeingDeleted(d!.id, () =>
       goalsOf(alice).create({ year: 2026, domainId: d!.id, title: 'T' }),
@@ -1169,7 +1169,7 @@ describe("annualGoals · image sous le dossier de l'utilisatrice et domaine supp
     expect(await dbGoals(alice.id)).toHaveLength(0);
   });
 
-  it('update : domaine cible supprimé en concurrence → GoalDomainNotFoundError, objectif inchangé', async () => {
+  it('update : domaine cible supprimé pendant la transaction → GoalDomainNotFoundError, objectif inchangé', async () => {
     const [d, target] = await makeDomains(alice, 'Santé', 'Voyages');
     const g = await goalsOf(alice).create({ year: 2026, domainId: d!.id, title: 'T' });
     const error = await withDomainBeingDeleted(target!.id, () =>
@@ -1177,5 +1177,65 @@ describe("annualGoals · image sous le dossier de l'utilisatrice et domaine supp
     );
     expect(error).toBeInstanceOf(GoalDomainNotFoundError);
     expect((await goalsOf(alice).get(g.id))?.domainId).toBe(d!.id);
+  });
+
+  /**
+   * Dépôt dont l'écriture (insert/update) échoue avec une erreur Postgres injectée, après que
+   * `assertDomain` a réussi : reproduit la fenêtre où le verrou ne suffit pas (filet `domainGone`).
+   */
+  function goalsWithWriteError(u: SeededUser, injected: unknown) {
+    const failing = {
+      transaction: <T>(callback: (tx: unknown) => Promise<T>) =>
+        ctx.db.transaction(async (tx) =>
+          callback(
+            new Proxy(tx, {
+              get(target, prop, receiver) {
+                if (prop === 'insert' || prop === 'update') {
+                  return () => {
+                    throw injected;
+                  };
+                }
+                return Reflect.get(target, prop, receiver) as unknown;
+              },
+            }),
+          ),
+        ),
+    };
+    return createRepositories(failing as unknown as typeof ctx.db, u.id).annualGoals;
+  }
+
+  const fkError = (constraint: string) =>
+    Object.assign(new Error('violates foreign key constraint'), { code: '23503', constraint });
+
+  it('filet : 23503 sur annual_goals_domain_fk à la création → GoalDomainNotFoundError', async () => {
+    const [d] = await makeDomains(alice, 'Santé');
+    const error = await rejection(
+      goalsWithWriteError(alice, fkError('annual_goals_domain_fk')).create({
+        year: 2026,
+        domainId: d!.id,
+        title: 'T',
+      }),
+    );
+    expect(error).toBeInstanceOf(GoalDomainNotFoundError);
+  });
+
+  it('filet : 23503 enveloppée dans une cause (update) → GoalDomainNotFoundError', async () => {
+    const [d, target] = await makeDomains(alice, 'Santé', 'Voyages');
+    const g = await goalsOf(alice).create({ year: 2026, domainId: d!.id, title: 'T' });
+    const wrapped = new Error('Failed query', { cause: fkError('annual_goals_domain_fk') });
+    const error = await rejection(
+      goalsWithWriteError(alice, wrapped).update(g.id, { domainId: target!.id }),
+    );
+    expect(error).toBeInstanceOf(GoalDomainNotFoundError);
+  });
+
+  it('filet : 23503 sur une autre contrainte (FK utilisateur) reste une erreur de base', async () => {
+    const [d] = await makeDomains(alice, 'Santé');
+    const injected = fkError('annual_goals_user_id_users_id_fk');
+    const error = await rejection(
+      goalsWithWriteError(alice, injected).create({ year: 2026, domainId: d!.id, title: 'T' }),
+    );
+    expect(error).toBe(injected);
+    expect(error).not.toBeInstanceOf(GoalDomainNotFoundError);
   });
 });

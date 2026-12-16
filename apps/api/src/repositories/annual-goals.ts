@@ -12,6 +12,9 @@ import { GoalDomainNotFoundError, hasPgCode, InvalidImagePathError } from './err
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
+/** Nom de la clé étrangère `annual_goals.domain_id` (schéma Drizzle). */
+const DOMAIN_FK = 'annual_goals_domain_fk';
+
 const EDITABLE = ['year', 'domainId', 'title', 'description', 'progress'] as const;
 
 /** Ne garde que les colonnes éditables définies : `id`, `userId`, `status`, `imagePath`, dates ignorés. */
@@ -44,9 +47,12 @@ export function createAnnualGoalsRepository(db: Database, userId: string) {
     if (!row) throw new GoalDomainNotFoundError(domainId);
   }
 
-  /** Filet : une violation de clé étrangère résiduelle (23503) signifie que le domaine a disparu. */
+  /**
+   * Filet : seule la violation de la clé étrangère du domaine (23503, `annual_goals_domain_fk`)
+   * signifie que le domaine a disparu ; toute autre erreur (dont la FK utilisateur) reste telle quelle.
+   */
   function domainGone(error: unknown, domainId: string): unknown {
-    return hasPgCode(error, '23503') ? new GoalDomainNotFoundError(domainId) : error;
+    return hasPgCode(error, '23503', DOMAIN_FK) ? new GoalDomainNotFoundError(domainId) : error;
   }
 
   async function get(id: string): Promise<AnnualGoal | null> {

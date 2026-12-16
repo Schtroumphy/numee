@@ -46,14 +46,23 @@ export class InvalidImagePathError extends RepositoryError {
   }
 }
 
-/** Vrai si l'erreur (ou l'une de ses causes) porte ce code SQLSTATE Postgres. */
-export function hasPgCode(error: unknown, code: string): boolean {
+/**
+ * Vrai si l'erreur (ou l'une de ses causes) porte ce code SQLSTATE Postgres ; avec `constraint`,
+ * le nom de la contrainte violée doit aussi correspondre (le code seul est trop large : plusieurs
+ * clés étrangères partagent la 23503).
+ */
+export function hasPgCode(error: unknown, code: string, constraint?: string): boolean {
   const seen = new Set<unknown>();
   let current: unknown = error;
   while (typeof current === 'object' && current !== null && !seen.has(current)) {
     seen.add(current);
-    const candidate = current as { code?: unknown; cause?: unknown };
-    if (candidate.code === code) return true;
+    const candidate = current as { code?: unknown; constraint?: unknown; cause?: unknown };
+    if (
+      candidate.code === code &&
+      (constraint === undefined || candidate.constraint === constraint)
+    ) {
+      return true;
+    }
     current = candidate.cause;
   }
   return false;
