@@ -1,4 +1,3 @@
-# Non vérifié tant que rgv.8 (web) n'est pas livré : le script `build` de @numee/web n'existe pas encore.
 FROM node:22-slim AS build
 WORKDIR /app
 RUN corepack enable

@@ -19,3 +19,29 @@ export function decideHealth({ apiDeclared, apiRunning, status }) {
     message: `Vérification de santé échouée (statut : ${status ?? 'injoignable'}).`,
   };
 }
+
+/**
+ * Décide de l'issue de la sonde web (pur). Le web (nginx) doit servir le HTML sur `/`
+ * et relayer `/api/health` vers l'API (préfixe retiré), les deux en 2xx.
+ * root / api : { status: code HTTP ou null si injoignable, contentType: en-tête ou null }.
+ */
+export function decideWebProbe({ webDeclared, root, api }) {
+  if (!webDeclared) return { outcome: 'skipped' };
+  const ok = (status) => status !== null && status >= 200 && status < 300;
+  if (!ok(root.status)) {
+    return {
+      outcome: 'failed',
+      message: `Sonde web échouée sur / (statut : ${root.status ?? 'injoignable'}).`,
+    };
+  }
+  if (!(root.contentType ?? '').toLowerCase().includes('text/html')) {
+    return { outcome: 'failed', message: 'La page / ne renvoie pas du HTML.' };
+  }
+  if (!ok(api.status)) {
+    return {
+      outcome: 'failed',
+      message: `Sonde web échouée sur /api/health via nginx (statut : ${api.status ?? 'injoignable'}).`,
+    };
+  }
+  return { outcome: 'ok' };
+}
