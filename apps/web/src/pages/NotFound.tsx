@@ -5,11 +5,7 @@ import { PageLayout } from '../layout/PageLayout';
 
 export function NotFoundPage() {
   return (
-    <PageLayout
-      title={t('notFound.title')}
-      mainColumnLabel={t('layout.mainColumn')}
-      sideColumnLabel={t('layout.sideColumn')}
-    >
+    <PageLayout title={t('notFound.title')} mainColumnLabel={t('layout.mainColumn')}>
       <Link to={HOME_PATH} className="rounded-control font-medium text-accent-strong underline">
         {t('notFound.back')}
       </Link>

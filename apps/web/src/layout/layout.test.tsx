@@ -83,9 +83,11 @@ describe('CA3 · layout deux colonnes et panneau droit', () => {
       await screen.findByRole('heading', { level: 1 });
       expect(screen.getByRole('navigation')).toBeInTheDocument();
       const main = screen.getByRole('main');
+      // Deux colonnes dans la grille ; la secondaire, vide, n'est pas une région nommée.
       const regions = within(main).getAllByRole('region');
-      expect(regions).toHaveLength(2);
-      for (const r of regions) expect(r).toHaveAccessibleName();
+      expect(regions).toHaveLength(1);
+      expect(regions[0]).toHaveAccessibleName();
+      expect(regions[0]?.parentElement?.children).toHaveLength(2);
       expect(screen.getByRole('complementary')).toBeInTheDocument();
       expect(
         within(screen.getByRole('complementary')).getByText('Rien à afficher pour le moment.'),

@@ -5,13 +5,12 @@ interface PageLayoutProps {
   /** Titre déjà traduit : h1 de la page et titre du document. */
   readonly title: string;
   readonly mainColumnLabel: string;
-  readonly sideColumnLabel: string;
   /** Contenu de la première colonne. */
   readonly children: ReactNode;
 }
 
-/** Zone principale à deux colonnes (PRD §4) : un seul h1 puis deux régions nommées. */
-export function PageLayout({ title, mainColumnLabel, sideColumnLabel, children }: PageLayoutProps) {
+/** Zone principale à deux colonnes (PRD §4) : un seul h1 puis deux colonnes (la secondaire n'est nommée qu'une fois remplie). */
+export function PageLayout({ title, mainColumnLabel, children }: PageLayoutProps) {
   useDocumentTitle(title);
   return (
     <div className="flex flex-col gap-6">
@@ -23,10 +22,8 @@ export function PageLayout({ title, mainColumnLabel, sideColumnLabel, children }
         >
           {children}
         </section>
-        <section
-          aria-label={sideColumnLabel}
-          className="rounded-card border border-border bg-surface p-6"
-        />
+        {/* Colonne secondaire vide : pas de région nommée tant qu'elle n'a pas de contenu. */}
+        <div className="rounded-card border border-border bg-surface p-6" />
       </div>
     </div>
   );
