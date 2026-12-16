@@ -10,6 +10,11 @@ export interface NavRoute {
 /** Page d'accueil par défaut (ADR 0006 §7). */
 export const HOME_PATH = '/aujourdhui';
 
+/** Pages d'authentification (publiques) et paramètre de la page à retrouver après connexion. */
+export const LOGIN_PATH = '/connexion';
+export const SIGN_UP_PATH = '/inscription';
+export const RETURN_PARAM = 'retour';
+
 /** Table de routes unique, partagée par la sidebar et le routeur. Ordre = ordre de la sidebar. */
 export const NAV_ROUTES = [
   { path: '/aujourdhui', labelKey: 'nav.today', emoji: '☀️' },
