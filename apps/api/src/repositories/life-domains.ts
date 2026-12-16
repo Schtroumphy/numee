@@ -1,21 +1,28 @@
 import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { DEFAULT_LIFE_DOMAINS } from '@numee/domain';
-import { annualGoals, lifeDomains, type Database, type LifeDomain } from '@numee/db';
+import {
+  annualGoals,
+  DOMAINS_LOCK_NAMESPACE,
+  lifeDomains,
+  type Database,
+  type LifeDomain,
+} from '@numee/db';
 import type { CreateLifeDomainInput, UpdateLifeDomainInput } from '@numee/shared';
 import { hasPgCode, InvalidReorderError, LifeDomainInUseError } from './errors.js';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
-/** Espace de noms du verrou consultatif des domaines (première clé de `pg_advisory_xact_lock`). */
-export const DOMAINS_LOCK_NAMESPACE = 'numee:life_domains';
+export { DOMAINS_LOCK_NAMESPACE };
 
 /** Domaines de vie de l'utilisatrice courante, toujours filtrés par `user_id` (ADR 0005 §4). */
 export function createLifeDomainsRepository(db: Database, userId: string) {
   const ordered = [asc(lifeDomains.position), asc(lifeDomains.createdAt), asc(lifeDomains.id)];
 
   /**
-   * Sérialise toutes les mutations des domaines d'une même utilisatrice (ADR 0011 §5). À prendre
-   * en premier dans chaque transaction mutante, avant tout verrou de ligne ; relâché au commit.
+   * Sérialise les mutations de position ou d'existence des domaines d'une même utilisatrice
+   * (`createDefaults`, `create`, `delete`, `reorder` ; ADR 0011 §5). Le renommage et le changement
+   * d'emoji (`update`) n'y sont pas soumis : ils ne touchent ni position ni existence. À prendre
+   * en premier dans chaque transaction concernée, avant tout verrou de ligne ; relâché au commit.
    */
   async function lockDomains(tx: Transaction): Promise<void> {
     await tx.execute(

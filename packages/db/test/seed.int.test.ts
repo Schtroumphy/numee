@@ -1,5 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
+import { DOMAINS_LOCK_NAMESPACE } from '../src/locks';
+import { runSeed } from '../src/seed';
 import { DEFAULT_LIFE_DOMAINS, DEFAULT_USER_SETTINGS } from '@numee/domain';
 import {
   cleanData,
@@ -103,6 +106,47 @@ describe('seed (CA6)', () => {
     const rows = await demoDomains();
     expect(rows).toHaveLength(6);
     expect(rows[0]?.name).toBe('Renommé');
+  });
+
+  it('ADR 0011 §5 · le seed attend le verrou consultatif des domaines puis ne duplique rien', async () => {
+    const demoId = randomUUID();
+    await pool.query(
+      "INSERT INTO users (id, email, name) VALUES ($1, 'demo@numee.local', 'Démo')",
+      [demoId],
+    );
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('select pg_advisory_xact_lock(hashtext($1), hashtext($2))', [
+        DOMAINS_LOCK_NAMESPACE,
+        demoId,
+      ]);
+      const seeding = runSeed(testDatabaseUrl(), 'test');
+      // Le seed est bloqué sur le verrou consultatif tant que le détenteur n'a pas validé.
+      for (let i = 0; i < 100; i++) {
+        const waiting = await q(
+          pool,
+          "SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted",
+        );
+        if (Number(waiting[0]?.n) > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      expect((await q(pool, 'SELECT count(*)::int AS n FROM life_domains'))[0]?.n).toBe(0);
+      // Le détenteur (l'API) crée les domaines par défaut, puis libère le verrou.
+      for (const [position, domain] of DEFAULT_LIFE_DOMAINS.entries()) {
+        await holder.query(
+          'INSERT INTO life_domains (id, user_id, name, emoji, position) VALUES ($1, $2, $3, $4, $5)',
+          [randomUUID(), demoId, domain.name, domain.emoji, position],
+        );
+      }
+      await holder.query('COMMIT');
+      await seeding;
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      holder.release();
+    }
+    const rows = await q(pool, 'SELECT position FROM life_domains ORDER BY position');
+    expect(rows.map((r) => r.position)).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
   it("CA6 · refus explicite si NODE_ENV=production, rien n'est écrit", async () => {

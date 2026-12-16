@@ -3,6 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import { createDb } from './client.js';
 import { readDatabaseUrl } from './env.js';
 import { DatabaseConfigError, MESSAGES } from './errors.js';
+import { DOMAINS_LOCK_NAMESPACE } from './locks.js';
 import { isMain, runCli } from './run.js';
 import { lifeDomains, userSettings, users } from './schema/index.js';
 
@@ -54,6 +55,11 @@ export async function runSeed(
           loadPoints: { ...DEFAULT_USER_SETTINGS.loadPoints },
         })
         .onConflictDoNothing();
+      // Même verrou consultatif que `createDefaults` de l'API (ADR 0011 §5) : le seed peut tourner
+      // en même temps que l'API sans doublon ni position en double.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${DOMAINS_LOCK_NAMESPACE}), hashtext(${demo.id}::text))`,
+      );
       const existing = await tx
         .select({ id: lifeDomains.id })
         .from(lifeDomains)
