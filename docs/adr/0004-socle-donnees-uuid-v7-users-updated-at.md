@@ -25,3 +25,8 @@
 - Chaque nouvelle table doit utiliser `idColumn()`, `timestamps()`, `userIdColumn()` et déclarer son trigger ; les tests de structure échouent sinon.
 - `deploy:local` exécutera `pnpm db:migrate` dans l'image api (rgv.5) : le dossier `drizzle/` devra y être copié.
 - Les clés de `load_points` suivent le PRD §5.1 ; leur rapprochement avec les types d'items du §8.4 se fera dans l'epic des items.
+
+## Écarts assumés (revue de code)
+
+- **`LOAD_ITEM_TYPES` vs PRD §8.4** : les clés de points de charge suivent le PRD §5.1 et incluent `wish` et `chore`, absents (sans points) de la liste des types du §8.4. L'écart est connu et sera rapproché dans l'epic des items, qui tranchera le jeu définitif de types.
+- **Duplication des défauts de `user_settings`** : les `default` SQL du schéma répètent `DEFAULT_USER_SETTINGS` (une migration SQL ne peut pas importer une constante TypeScript). Le risque de dérive est couvert par le test d'intégration qui compare les défauts de la base migrée aux constantes du domaine.
