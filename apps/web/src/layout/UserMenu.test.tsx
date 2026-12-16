@@ -67,8 +67,9 @@ describe('CA7 · bouton de déconnexion dans la sidebar', () => {
     await screen.findByRole('heading', { level: 1, name: /Connexion/ });
 
     await router.navigate('/mois');
+    // La garde redirige dans un effet : on attend l'adresse avant de lire la page rendue.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/connexion'));
     expect(await screen.findByRole('heading', { level: 1, name: /Connexion/ })).toBeVisible();
-    expect(router.state.location.pathname).toBe('/connexion');
     expect(screen.queryByRole('heading', { level: 1, name: 'Mois' })).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });

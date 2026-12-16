@@ -101,7 +101,9 @@ export function renderAuthApp(path: string, options: HarnessOptions = {}) {
 
     if (url.endsWith('/api/health')) return toResponse({ body: { status: 'ok', database: 'up' } });
     if (url.endsWith('/api/auth/get-session')) {
-      return toResponse(await answer(state.getSession, { body: state.session }));
+      return toResponse(
+        await answer(state.getSession, { body: state.session ? { user: state.session } : null }),
+      );
     }
     if (url.endsWith('/api/auth/sign-in/email') || url.endsWith('/api/auth/sign-up/email')) {
       const override = url.includes('sign-in') ? state.signIn : state.signUp;
