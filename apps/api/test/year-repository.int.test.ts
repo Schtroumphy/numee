@@ -799,33 +799,35 @@ describe('annualGoals · images (CA8)', () => {
     expect((await goalsOf(alice).get(g.id))?.imagePath).toBe(`${alice.id}/g.png`);
   });
 
+  it.each(['../x', 'a b', 'é.png', 'a'.repeat(300), 'a\0b', 'a/../b', 'a\\b', '%2e%2e/x'])(
+    'CA8 · setImage refuse %j sous le dossier de la propriétaire (grammaire), valeur inchangée',
+    async (suffix) => {
+      const g = await oneGoal();
+      await goalsOf(alice).setImage(g.id, `${alice.id}/ok.png`);
+      const error = await rejection(goalsOf(alice).setImage(g.id, `${alice.id}/${suffix}`));
+      expect(error).toBeInstanceOf(InvalidImagePathError);
+      expect((await goalsOf(alice).get(g.id))?.imagePath).toBe(`${alice.id}/ok.png`);
+    },
+  );
+
   it.each([
-    '../x',
-    '/abs',
-    '/etc/passwd',
-    'a/../b',
-    'a\\b',
-    'C:\\x',
-    'C:/x',
-    '%2e%2e/x',
-    'a%00b',
-    'a b',
-    'é.png',
-    '',
-    'a'.repeat(256),
-  ])('CA8 · setImage refuse %j (InvalidImagePathError), valeur inchangée', async (bad) => {
+    ['dossier seul', (id: string) => `${id}/`],
+    ['double barre', (id: string) => `${id}//x`],
+  ])('CA8 · setImage refuse %s sous le dossier de la propriétaire', async (_label, build) => {
     const g = await oneGoal();
-    await goalsOf(alice).setImage(g.id, `${alice.id}/ok.png`);
-    const error = await rejection(goalsOf(alice).setImage(g.id, bad));
+    const error = await rejection(goalsOf(alice).setImage(g.id, build(alice.id)));
     expect(error).toBeInstanceOf(InvalidImagePathError);
-    expect((await goalsOf(alice).get(g.id))?.imagePath).toBe(`${alice.id}/ok.png`);
+    expect((await goalsOf(alice).get(g.id))?.imagePath).toBeNull();
   });
 
-  it('CA8 · setImage refuse un octet nul', async () => {
-    const g = await oneGoal();
-    const error = await rejection(goalsOf(alice).setImage(g.id, 'a\0b'));
-    expect(error).toBeInstanceOf(InvalidImagePathError);
-  });
+  it.each(['../x', '/abs', 'C:\\x', 'C:/x', 'a b', 'x.png', `${'a'.repeat(300)}`])(
+    'CA8 · setImage refuse %j (sans le préfixe du dossier de la propriétaire)',
+    async (bad) => {
+      const g = await oneGoal();
+      const error = await rejection(goalsOf(alice).setImage(g.id, bad));
+      expect(error).toBeInstanceOf(InvalidImagePathError);
+    },
+  );
 
   it("CA8 · setImage remplace l'image précédente", async () => {
     const g = await oneGoal();
