@@ -40,7 +40,7 @@ if (migrations.run) {
   code = run('pnpm', ['db:migrate']);
   if (code !== 0) fail('migrations', code);
 } else {
-  console.log(migrations.message);
+  console.log('Étape ignorée : migrations non disponibles.');
 }
 
 console.log('4/4 Santé…');
@@ -59,5 +59,7 @@ if (health.outcome === 'failed') {
   console.error(health.message);
   process.exit(1);
 }
-console.log(health.outcome === 'ok' ? 'API en bonne santé.' : health.message);
+console.log(
+  health.outcome === 'ok' ? 'API en bonne santé.' : 'Étape ignorée : santé non disponible.',
+);
 console.log('Déploiement local terminé.');
