@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { DEFAULT_TRUSTED_PROXIES, isValidProxyEntry } from './client-ip.js';
 import { MESSAGES } from './messages.js';
@@ -16,6 +19,40 @@ export interface ApiEnv {
   AUTH_RATE_LIMIT_WINDOW_S: number;
   /** Pairs TCP dont `X-Real-IP` est cru (IP ou CIDR) ; défaut : boucle locale et réseaux privés. */
   AUTH_TRUSTED_PROXIES: string[];
+  /** Dossier des fichiers téléversés (absolu) ; défaut : `./uploads` depuis la racine du dépôt. */
+  UPLOADS_DIR: string;
+}
+
+export interface ParseEnvOptions {
+  /** Base de résolution d'un `UPLOADS_DIR` relatif ; défaut : racine du dépôt. */
+  baseDir?: string;
+}
+
+/** Remonte jusqu'au dossier contenant `pnpm-workspace.yaml` ; repli : le dossier courant. */
+export function findRepoRoot(
+  startDir: string = path.dirname(fileURLToPath(import.meta.url)),
+): string {
+  let dir = path.resolve(startDir);
+  for (;;) {
+    if (existsSync(path.join(dir, 'pnpm-workspace.yaml'))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) return process.cwd();
+    dir = parent;
+  }
+}
+
+function uploadsDir(
+  source: Record<string, string | undefined>,
+  nodeEnv: string,
+  baseDir: string | undefined,
+): string {
+  const raw = source['UPLOADS_DIR']?.trim() || './uploads';
+  if (raw.includes('\0')) throw new Error(`${MESSAGES.invalidEnv} ${MESSAGES.invalidUploadsDir}`);
+  if (path.isAbsolute(raw)) return path.resolve(raw);
+  if (nodeEnv === 'production') {
+    throw new Error(`${MESSAGES.invalidEnv} ${MESSAGES.invalidUploadsDir}`);
+  }
+  return path.resolve(baseDir ?? findRepoRoot(), raw);
 }
 
 export const AUTH_SECRET_MIN_LENGTH = 32;
@@ -104,7 +141,10 @@ function authEnv(
 }
 
 /** Lit et valide l'environnement ; lève une erreur française si la configuration est inutilisable. */
-export function parseEnv(source: Record<string, string | undefined> = process.env): ApiEnv {
+export function parseEnv(
+  source: Record<string, string | undefined> = process.env,
+  options: ParseEnvOptions = {},
+): ApiEnv {
   const databaseUrl = source['DATABASE_URL']?.trim();
   if (!databaseUrl) throw new Error(MESSAGES.missingDatabaseUrl);
 
@@ -126,5 +166,6 @@ export function parseEnv(source: Record<string, string | undefined> = process.en
     API_PORT: port.data,
     API_HOST: source['API_HOST']?.trim() || '0.0.0.0',
     LOG_LEVEL: logLevel.data,
+    UPLOADS_DIR: uploadsDir(source, nodeEnv, options.baseDir),
   };
 }
