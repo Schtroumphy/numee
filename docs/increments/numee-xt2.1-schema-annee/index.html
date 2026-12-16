@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>numee-xt2.1 — Schéma de l'année</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:18px/1.5 system-ui;background:#faf6ee;color:#4a443d}
+section{display:none;min-height:100vh;box-sizing:border-box;padding:3rem 4rem}
+section.on{display:block}h1,h2{color:#5f7f5a}.card{background:#fff;border-radius:12px;padding:1rem 1.5rem}
+nav{position:fixed;bottom:1rem;right:1.5rem;font-size:.85rem;color:#8a8278}
+table{border-collapse:collapse;font-size:.8rem;background:#fff;margin:.5rem 0}td,th{border:1px solid #e3dccf;padding:.2rem .5rem;text-align:left}
+code{font-size:.85em}li{margin:.25rem 0}.sm{font-size:.82rem}
+</style></head><body>
+<section class="on"><h1>numee-xt2.1 · Schéma : domaines de vie, objectifs annuels, stockage local des images</h1>
+<p>2026-12-16 · branche <code>feature/numee-xt2.1-schema-annee</code> · epic numee-xt2 (Année, vision board) · <a href="../../specs/numee-xt2.1.md">spec</a> · <a href="../../specs/numee-xt2.1-plan.md">plan</a> · <a href="../../adr/0011-schema-annee.md">ADR 0011</a></p>
+<p>Tâche de données : aucune route, aucun écran. Elle pose les tables et les repositories sur lesquels reposent xt2.2 à xt2.6.</p></section>
+
+<section><h2>Le besoin</h2>
+<p><em>En tant qu'utilisatrice, je veux que mes domaines de vie et mes objectifs de l'année soient conservés de façon fiable, ordonnés, privés, avec une image facultative par objectif.</em></p>
+<ul class="sm">
+<li>CA1 · un domaine a un nom obligatoire, un emoji facultatif, et appartient à l'utilisatrice.</li>
+<li>CA2 · les domaines sortent toujours dans le même ordre ; réordonner est relu à l'identique, sans doublon de position.</li>
+<li>CA3 · un objectif est créé avec progression 0, statut actif, sans description ni image ; titre, année et domaine obligatoires.</li>
+<li>CA4 · progression entière de 0 à 100 seulement (-1, 101, 12,5 refusés).</li>
+<li>CA5 · statuts « actif » et « archivé » ; un objectif archivé reste en base et peut redevenir actif.</li>
+<li>CA6 · supprimer un domaine qui porte des objectifs est refusé avec un message explicite.</li>
+<li>CA7 · étanchéité entre utilisatrices, y compris entre un objectif et un domaine ; la suppression du compte supprime ses données.</li>
+<li>CA8 · seul un chemin relatif sûr est conservé en base ; le fichier survit à un redéploiement (volume).</li>
+</ul></section>
+
+<section><h2>Ce qui a changé</h2><div class="card">
+<p><strong>Avant</strong> : seules <code>users</code> et <code>user_settings</code> existaient ; <code>UPLOADS_DIR</code> et le volume <code>uploads</code> n'étaient lus par aucun code.</p>
+<p><strong>Après</strong> :</p>
+<ul>
+<li>tables <code>life_domains</code> et <code>annual_goals</code> (migrations 0004 à 0006) ;</li>
+<li>repositories <code>lifeDomains</code> et <code>annualGoals</code> filtrés par <code>user_id</code>, avec erreurs typées ;</li>
+<li>constantes dans <code>packages/domain</code>, schémas Zod dans <code>packages/shared</code> ;</li>
+<li>chemins d'image sûrs (<code>resolveUploadPath</code>) et lecture/création de <code>UPLOADS_DIR</code> au démarrage ;</li>
+<li>seed de démo : les 6 domaines par défaut (Santé, Voyages, Carrière, Finances, Maison, Relations), idempotent.</li>
+</ul>
+<p class="sm">Aucun écran : pas de capture.</p></div></section>
+
+<section><h2>Architecture</h2><pre class="mermaid">flowchart LR
+  Dom[packages/domain · constantes année] --> Shared[packages/shared · Zod]
+  Dom --> Repo
+  Shared --> Repo[apps/api · repositories lifeDomains / annualGoals]
+  Env[env.ts · UPLOADS_DIR] --> Paths[uploads/paths.ts · resolveUploadPath]
+  Env --> Ens[uploads/ensure-dir.ts · au démarrage]
+  Repo --> Db[packages/db · schéma Drizzle + locks.ts]
+  Db --> PG[(PostgreSQL 16 · CHECK, FK composite, triggers)]
+  Paths -.chemin relatif.-> Vol[(volume uploads)]
+  Seed[db:seed] --> Db
+  Routes[xt2.2 à xt2.6 · routes et UI] -.à venir.-> Repo</pre></section>
+
+<section><h2>Flux</h2><pre class="mermaid">sequenceDiagram
+  participant R as Repository lifeDomains
+  participant P as PostgreSQL
+  participant G as Repository annualGoals
+  R->>P: BEGIN
+  R->>P: pg_advisory_xact_lock(user)
+  R->>P: INSERT / DELETE / réordonner (positions 0..n-1)
+  P-->>R: COMMIT (verrou relâché)
+  G->>P: SELECT domaine FOR SHARE (user_id, domain_id)
+  alt domaine absent ou autre utilisatrice
+    G-->>G: GoalDomainNotFoundError
+  else
+    G->>P: INSERT objectif (FK composite)
+  end
+  Note over R,P: delete d'un domaine avec objectifs : LifeDomainInUseError (FK RESTRICT en filet)
+  G->>G: setImage : préfixe userId/ + grammaire, sinon InvalidImagePathError</pre></section>
+
+<section><h2>Données</h2>
+<pre class="mermaid">erDiagram
+  users ||--o{ life_domains : possede
+  users ||--o{ annual_goals : possede
+  life_domains ||--o{ annual_goals : "FK composite (user_id, domain_id) RESTRICT"
+  life_domains {
+    uuid id PK
+    uuid user_id FK
+    text name "1..40 points de code, non blanc"
+    text emoji "NULL ou 1..16"
+    int position ">= 0"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  annual_goals {
+    uuid id PK
+    uuid user_id FK
+    smallint year "2000..2100"
+    uuid domain_id FK
+    text title "1..120, non blanc"
+    text description "NULL ou <= 2000"
+    smallint progress "0..100, defaut 0"
+    text image_path "NULL ou grammaire sure, <= 255"
+    text status "active ou archived"
+    timestamptz created_at
+    timestamptz updated_at
+  }</pre>
+<table>
+<tr><th>Élément</th><th>Détail</th></tr>
+<tr><td>CHECK <code>life_domains</code></td><td><code>name_ck</code> (valeur brute ≤ 40 et <code>btrim(name, E' \t\r\n')</code> entre 1 et 40), <code>emoji_ck</code> (NULL ou 1..16), <code>position_ck</code> (≥ 0)</td></tr>
+<tr><td>CHECK <code>annual_goals</code></td><td><code>year_ck</code> 2000..2100 ; <code>title_ck</code> (brut ≤ 120, rogné 1..120) ; <code>description_ck</code> (NULL ou ≤ 2000) ; <code>progress_ck</code> 0..100 ; <code>status_ck</code> in (active, archived) ; <code>image_path_ck</code> (NULL, ou ≤ 255 et regex <code>^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*(/…)*$</code>, identique à <code>isSafeUploadRelativePath</code>)</td></tr>
+<tr><td>Index <code>life_domains</code></td><td><code>(user_id)</code> ; unique <code>(user_id, id)</code> (cible de la FK composite) ; <code>(user_id, position)</code> non unique (une unicité bloquerait les permutations)</td></tr>
+<tr><td>Index <code>annual_goals</code></td><td><code>(user_id)</code> ; <code>(user_id, year, status)</code> ; <code>(user_id, domain_id)</code></td></tr>
+<tr><td>Clés étrangères</td><td><code>user_id → users</code> ON DELETE CASCADE (les deux tables) ; <code>annual_goals (user_id, domain_id) → life_domains (user_id, id)</code> ON DELETE RESTRICT, <code>domain_id</code> non nul</td></tr>
+<tr><td>Triggers (0005)</td><td><code>life_domains_set_updated_at</code> et <code>annual_goals_set_updated_at</code> : BEFORE UPDATE, fonction <code>set_updated_at()</code></td></tr>
+<tr><td>Migrations</td><td><strong>0004</strong> tables, index puis FK (ordre corrigé à la main : l'unique avant la FK composite) · <strong>0005</strong> triggers, écrite à la main (<code>--custom</code>) · <strong>0006</strong> redéfinit <code>name_ck</code> et <code>title_ck</code> pour borner aussi la valeur brute</td></tr>
+</table></section>
+
+<section><h2>⚠️ Points critiques</h2><ul class="sm">
+<li><strong>Verrou consultatif par utilisatrice</strong> : <code>createDefaults</code>, <code>create</code>, <code>delete</code>, <code>reorder</code> et le seed prennent <code>pg_advisory_xact_lock(hashtext('numee:life_domains'), hashtext(userId))</code> avant tout verrou de ligne : pas de position en double, pas d'interblocage 40P01, <code>createDefaults</code> idempotent. Deux utilisatrices ne se gênent pas. Testé par de vraies exécutions concurrentes.</li>
+<li><strong>Étanchéité en base</strong> : la FK composite interdit un objectif sur le domaine d'une autre utilisatrice, même en contournant le repository. <code>FOR SHARE</code> sur le domaine à la création d'un objectif ; 23503 résiduelle mappée en <code>GoalDomainNotFoundError</code>.</li>
+<li><strong>Chemins d'image</strong> : même grammaire en SQL et en TypeScript ; <code>setImage</code> exige le préfixe <code>&lt;userId&gt;/</code> ; <code>resolveUploadPath</code> confine via <code>path.relative</code>. Aucun effet de bord sur le disque.</li>
+<li><strong>Écart accepté</strong> : le <code>trim()</code> de Zod retire tout espace Unicode, <code>btrim</code> seulement espace, tabulation, CR, LF ; Zod est plus strict, la base reste le filet.</li>
+<li><strong>Limites connues</strong> :
+ liens symboliques non résolus dans <code>UPLOADS_DIR</code> ; fichiers d'un compte supprimé non purgés (xt2.3) ; <code>db:backup</code> ne couvre pas le volume uploads (numee-c9g.2) ; nginx <code>client_max_body_size</code> 1 Mo à lever en xt2.3 ; pas de routes ni d'UI (xt2.2 à xt2.6) ; le verrou retient une connexion du pool pendant l'attente ; mutation métier concurrente non verrouillée pour <code>update</code> du nom ou de l'emoji.</li>
+<li><strong>Décisions <code>a-confirmer</code></strong> (défauts pris, à valider par Prysca) :
+ <ol class="sm"><li>statuts actif / archivé seulement ;</li><li>progression entière 0-100, défaut 0 ;</li><li>suppression d'un domaine refusée tant qu'il porte des objectifs (« déplacer » renvoyé à xt2.2) ;</li><li>nom de domaine non unique ;</li><li>plusieurs objectifs par année et par domaine ;</li><li>6 domaines par défaut au seed (création à l'inscription pour xt2.2).</li></ol></li>
+</ul></section>
+
+<section><h2>Tests</h2><ul>
+<li>Commande de référence : <code>pnpm ci:local</code> → exit 0.</li>
+<li>Unitaires : <strong>1066</strong> (domaine 334, shared ~105, db 18, api ~157+, web 433, outils 288).</li>
+<li>Intégration : <strong>349</strong> (db 148 + api 201), dont tests de concurrence réels sur le verrou, contraintes, FK, cascade et isolation.</li>
+<li>E2E : <strong>7</strong>.</li>
+<li>Couverture <code>packages/domain</code> : <strong>100 %</strong> (212/212 instructions, 178/178 branches).</li>
+<li class="sm">Les chiffres unitaires « ~ » sont ceux du brief de documentation ; le total 1066 est celui de l'exécution.</li>
+</ul></section>
+
+<section><h2>Décisions</h2><ul>
+<li><a href="../../adr/0011-schema-annee.md">ADR 0011 · Schéma de l'année</a> : statut en <code>text</code> + CHECK (pas d'enum), FK composite RESTRICT, position dense sous verrou consultatif, grammaire de chemin commune SQL/TS, <code>UPLOADS_DIR</code> relatif au dépôt (absolu en production), migrations 0004-0006.</li>
+<li>S'appuie sur l'<a href="../../adr/0004-socle-donnees-uuid-v7-users-updated-at.md">ADR 0004</a> (UUID v7, <code>updated_at</code>), l'<a href="../../adr/0005-api-fastify-session-et-repositories.md">ADR 0005</a> (repositories par <code>user_id</code>) et l'<a href="../../adr/0010-domaine-charge.md">ADR 0010</a>.</li>
+<li>Les six décisions <code>a-confirmer</code> sont listées en « Points critiques ».</li></ul></section>
+
+<section><h2>Et ensuite</h2><ul>
+<li><strong>numee-xt2.2</strong> · Gérer mes domaines de vie (US-A3) : débloquée directement ; branche les routes, la création à l'inscription et traduit <code>LifeDomainInUseError</code> en 409.</li>
+<li>xt2.3 : objectifs, upload réel, purge des fichiers, plafond nginx.</li>
+<li>xt2.4 à xt2.6 : suite de l'epic Année (bilan annuel, copie ou changement d'année).</li>
+<li>numee-c9g.2 : sauvegarde du volume uploads.</li></ul></section>
+<nav id="n"></nav>
+<script type="module">
+import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});
+const s=[...document.querySelectorAll('section')];let i=0;
+const go=k=>{i=Math.max(0,Math.min(s.length-1,k));s.forEach((e,j)=>e.classList.toggle('on',j===i));n.textContent=`${i+1} / ${s.length} · ← →`};
+addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key))go(i+1);if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);if(e.key==='Home')go(0);if(e.key==='End')go(s.length-1)});go(0);
+</script></body></html>
