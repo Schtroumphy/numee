@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { buildProxy, resolvePorts } from './src/dev/proxy';
+import { buildProxy, resolvePorts } from './src/dev/proxy.ts';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 
