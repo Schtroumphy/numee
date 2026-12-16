@@ -62,6 +62,48 @@ export function assertE2eDatabase(url) {
   return name;
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * Garde de cible : la base e2e est créée/supprimée dans le conteneur `db` (psql), alors que les
+ * migrations et l'API visent l'hôte et le port de l'URL. Les deux doivent donc désigner la même
+ * instance : hôte local, port = POSTGRES_PORT, aucun paramètre de requête de redirection
+ * (`host`, `hostaddr`, `port`, `service`…), utilisateur identique à POSTGRES_USER s'il est défini.
+ * @param {string} url URL PostgreSQL
+ * @param {{ postgresPort: number, postgresUser?: string }} expected
+ * @throws {Error} message français si l'URL vise autre chose que le conteneur `db`.
+ */
+export function assertE2eTarget(url, { postgresPort, postgresUser }) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error("L'URL de la base e2e est illisible.");
+  }
+  if (!LOCAL_HOSTS.has(parsed.hostname)) {
+    throw new Error(
+      `Refus : l'hôte « ${parsed.hostname} » de la base e2e n'est pas local (localhost, 127.0.0.1 ou [::1]).`,
+    );
+  }
+  const port = parsed.port === '' ? 5432 : Number(parsed.port);
+  if (port !== postgresPort) {
+    throw new Error(
+      `Refus : le port ${port} de la base e2e diffère de POSTGRES_PORT (${postgresPort}).`,
+    );
+  }
+  if ([...parsed.searchParams.keys()].length > 0) {
+    throw new Error(
+      "Refus : l'URL de la base e2e ne doit comporter aucun paramètre de requête (host, hostaddr, port…).",
+    );
+  }
+  const user = decodeURIComponent(parsed.username);
+  if (postgresUser !== undefined && user !== postgresUser) {
+    throw new Error(
+      `Refus : l'utilisateur « ${user} » de la base e2e diffère de POSTGRES_USER (« ${postgresUser} »).`,
+    );
+  }
+}
+
 /**
  * Construit la configuration e2e depuis l'environnement (`.env` fusionné sous `process.env`).
  * Défauts : API 3100, web 5273, base `numee_e2e` dérivée de `DATABASE_URL`.
@@ -107,6 +149,10 @@ export function resolveE2eConfig(env) {
     }
   }
   const database = assertE2eDatabase(databaseUrl);
+  assertE2eTarget(databaseUrl, {
+    postgresPort: postgres,
+    postgresUser: env['POSTGRES_USER']?.trim() || undefined,
+  });
   const dbUser = decodeURIComponent(new URL(databaseUrl).username);
   return { apiPort, webPort, databaseUrl, database, dbUser };
 }

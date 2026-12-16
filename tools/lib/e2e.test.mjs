@@ -87,6 +87,38 @@ describe('resolveE2eConfig (CA5)', () => {
   });
 });
 
+describe('cible de la base e2e (hôte, port, utilisateur, paramètres)', () => {
+  const withUrl = (url, extra = {}) => ({
+    ...base,
+    POSTGRES_USER: 'numee',
+    ...extra,
+    E2E_DATABASE_URL: url,
+  });
+  it('accepte localhost, 127.0.0.1 et [::1] sur POSTGRES_PORT', () => {
+    for (const host of ['localhost', '127.0.0.1', '[::1]']) {
+      expect(() =>
+        resolveE2eConfig(withUrl(`postgresql://numee:pw@${host}:5432/x_e2e`)),
+      ).not.toThrow();
+    }
+  });
+  it.each([
+    'postgresql://numee:pw@db.example.com:5432/x_e2e',
+    'postgresql://numee:pw@10.0.0.5:5432/x_e2e',
+    'postgresql://numee:pw@localhost:6543/x_e2e',
+    'postgresql://numee:pw@localhost/x_e2e?host=prod.example.com',
+    'postgresql://numee:pw@localhost:5432/x_e2e?hostaddr=10.0.0.5',
+    'postgresql://numee:pw@localhost:5432/x_e2e?port=6543',
+    'postgresql://autre:pw@localhost:5432/x_e2e',
+  ])('refuse %s', (url) => {
+    expect(() => resolveE2eConfig(withUrl(url))).toThrow(/Refus/);
+  });
+  it('le port par défaut 5432 est comparé à POSTGRES_PORT', () => {
+    expect(() =>
+      resolveE2eConfig(withUrl('postgresql://numee:pw@localhost/x_e2e', { POSTGRES_PORT: '5433' })),
+    ).toThrow(/Refus/);
+  });
+});
+
 describe('buildResetSql', () => {
   it('supprime puis recrée la base e2e, jamais une autre', () => {
     const sql = flat(buildResetSql('numee_e2e'));
