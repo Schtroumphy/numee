@@ -47,7 +47,7 @@ export interface WeekCapacityInput {
 
 export interface WeekCapacity {
   threshold: number;
-  /** Jours de weekDays dont le jour ISO est ouvré (dédupliqués). */
+  /** Jours de weekDays (distincts) dont le jour ISO est ouvré. */
   workingDays: number;
   /** Jours ouvrés non off. 0 <= availableDays <= workingDays. */
   availableDays: number;
