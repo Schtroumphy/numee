@@ -1,5 +1,9 @@
 // Isolation de packages/domain (ADR 0010) : fonctions pures, sans dépendance, horloge, fuseau ni aléa.
 import { builtinModules } from 'node:module';
+import path from 'node:path';
+
+const DOMAIN_SRC = path.resolve(import.meta.dirname, '../../packages/domain/src');
+const SOURCE_EXTENSIONS = '{ts,mts,cts,tsx,js,mjs,cjs}';
 
 const message = (what) => `packages/domain est pur : ${what} est interdit (ADR 0010).`;
 
@@ -22,11 +26,7 @@ const LIBRARIES = [
   'postgres',
 ];
 
-// Un import relatif ne doit jamais sortir de src/ (ni a fortiori de packages/domain).
-// `depth` = nombre de dossiers entre src/ et le fichier ; `../` x (depth + 1) quitte src/.
-const escapePattern = (depth) => `${'../'.repeat(depth + 1)}**`;
-
-const importPatterns = (depth) => [
+const importPatterns = () => [
   {
     group: [
       '@numee/*',
@@ -40,10 +40,6 @@ const importPatterns = (depth) => [
   {
     group: ['node:*', ...NODE_BUILTINS.flatMap((name) => [`/${name}`, `/${name}/**`])],
     message: message('importer un module Node'),
-  },
-  {
-    group: [escapePattern(depth), '**/apps/**', '**/packages/**', '!**/packages/domain/**'],
-    message: message('importer hors de packages/domain/src'),
   },
 ];
 
@@ -81,31 +77,79 @@ const restrictedSyntax = [
     message: message('un accès calculé à Math (Math[...])'),
   },
   {
-    selector: ":not(MemberExpression[object.name='Math']) > Identifier[name='Math']",
+    // Références de variable uniquement : ni `obj.Math`, ni la clé `{ Math: 1 }`.
+    selector: [
+      "Identifier[name='Math']",
+      ':not(MemberExpression[computed=false] > Identifier.property)',
+      ':not(Property[computed=false] > Identifier.key)',
+      ":not(MemberExpression[object.name='Math'] > Identifier.object)",
+    ].join(''),
     message: message('un usage de Math autre que Math.<membre> (alias, destructuration)'),
   },
 ];
 
-const configForDepth = (depth, files) => ({
-  files,
-  ignores: ['**/*.test.ts'],
-  rules: {
-    '@typescript-eslint/no-restricted-imports': 'off',
-    'no-restricted-imports': ['error', { patterns: importPatterns(depth) }],
-    'no-restricted-globals': [
-      'error',
-      ...RESTRICTED_GLOBALS.map((name) => ({
-        name,
-        message: message(`l'accès à ${name} (horloge, fuseau, environnement, I/O)`),
-      })),
-    ],
-    'no-restricted-syntax': ['error', ...restrictedSyntax],
-  },
-});
+const isInside = (root, target) => {
+  const rel = path.relative(root, target);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+};
 
-// Du plus général au plus précis : la dernière config correspondante l'emporte.
+// Résout tout spécificateur relatif (ou absolu) contre le fichier et refuse ce qui sort de src/.
+// Fonctionne à toute profondeur et malgré `./x/../..` : la comparaison porte sur le chemin normalisé.
+const noEscapingRelativeImport = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: { escape: message('importer hors de packages/domain/src') },
+  },
+  create(context) {
+    const dir = path.dirname(path.resolve(context.filename));
+    const check = (node, specifier) => {
+      if (typeof specifier !== 'string') return;
+      const relative =
+        specifier === '.' || specifier.startsWith('./') || specifier.startsWith('../');
+      if (!relative && !path.isAbsolute(specifier)) return; // modules nommés : no-restricted-imports
+      if (!isInside(DOMAIN_SRC, path.resolve(dir, specifier))) {
+        context.report({ node, messageId: 'escape' });
+      }
+    };
+    const literal = (node) => (node?.type === 'Literal' ? node.value : undefined);
+    return {
+      ImportDeclaration: (node) => check(node, node.source.value),
+      ExportNamedDeclaration: (node) => node.source && check(node, node.source.value),
+      ExportAllDeclaration: (node) => check(node, node.source.value),
+      ImportExpression: (node) => check(node, literal(node.source)),
+      TSImportType: (node) => check(node, literal(node.argument?.literal ?? node.argument)),
+      TSExternalModuleReference: (node) => check(node, literal(node.expression)),
+      CallExpression: (node) => {
+        if (node.callee.type === 'Identifier' && node.callee.name === 'require') {
+          check(node, literal(node.arguments[0]));
+        }
+      },
+    };
+  },
+};
+
+export const domainIsolationPlugin = {
+  rules: { 'no-escaping-relative-import': noEscapingRelativeImport },
+};
+
 export const domainIsolationConfigs = [
-  configForDepth(2, ['packages/domain/src/**/*.ts']),
-  configForDepth(1, ['packages/domain/src/*/*.ts']),
-  configForDepth(0, ['packages/domain/src/*.ts']),
+  {
+    files: [`packages/domain/src/**/*.${SOURCE_EXTENSIONS}`],
+    ignores: ['**/*.test.ts'],
+    plugins: { 'domain-isolation': domainIsolationPlugin },
+    rules: {
+      'domain-isolation/no-escaping-relative-import': 'error',
+      '@typescript-eslint/no-restricted-imports': 'off',
+      'no-restricted-imports': ['error', { patterns: importPatterns() }],
+      'no-restricted-globals': [
+        'error',
+        ...RESTRICTED_GLOBALS.map((name) => ({
+          name,
+          message: message(`l'accès à ${name} (horloge, fuseau, environnement, I/O)`),
+        })),
+      ],
+      'no-restricted-syntax': ['error', ...restrictedSyntax],
+    },
+  },
 ];

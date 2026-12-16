@@ -12,7 +12,7 @@ const eslint = new ESLint({
   cwd: ROOT,
   overrideConfigFile: true,
   overrideConfig: [
-    { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser } },
+    { files: ['**/*.{ts,mts,cts}'], languageOptions: { parser: tseslint.parser } },
     ...domainIsolationConfigs,
   ],
 });
@@ -81,6 +81,14 @@ describe('domain-isolation : imports interdits', () => {
       '../../../shared/src/x.js',
       "import { a } from '../../../shared/src/x.js';\nexport const b = a;",
     ],
+    [
+      './../../../shared/src/x.js',
+      "import { a } from './../../../shared/src/x.js';\nexport const b = a;",
+    ],
+    [
+      './x/../../../../shared/src/x.js',
+      "import { a } from './x/../../../../shared/src/x.js';\nexport const b = a;",
+    ],
     ['../../db/src/x.js', "import { a } from '../../db/src/x.js';\nexport const b = a;"],
     ['…/apps/web', "import { a } from '../../../../apps/web/src/x.js';\nexport const b = a;"],
     [
@@ -88,14 +96,47 @@ describe('domain-isolation : imports interdits', () => {
       "import { a } from '../../../packages/shared/src/x.js';\nexport const b = a;",
     ],
   ])('signale l’import relatif sortant %s', async (_name, code) => {
-    expect(ruleIds(await lint(code))).toContain('no-restricted-imports');
+    expect(ruleIds(await lint(code))).toContain('domain-isolation/no-escaping-relative-import');
   });
 
   it('signale un import relatif sortant depuis un fichier à la racine de src/', async () => {
     const code = "import { a } from '../../shared/src/x.js';\nexport const b = a;";
     expect(ruleIds(await lint(code, 'packages/domain/src/y.ts'))).toContain(
-      'no-restricted-imports',
+      'domain-isolation/no-escaping-relative-import',
     );
+  });
+
+  it.each([
+    ['export from', "export { a } from '../../../shared/src/x.js';"],
+    ['export *', "export * from '../../../shared/src/x.js';"],
+    ['import()', "export const a = import('../../../shared/src/x.js');"],
+    ['require', "export const a = require('../../../shared/src/x.js');"],
+    ['import type', "import type { A } from '../../../shared/src/x.js';\nexport type B = A;"],
+  ])('signale la sortie de src/ par %s', async (_name, code) => {
+    expect(ruleIds(await lint(code))).toContain('domain-isolation/no-escaping-relative-import');
+  });
+
+  it('signale une sortie à profondeur 4', async () => {
+    const code = "import { a } from '../../../../../shared/src/x.js';\nexport const b = a;";
+    expect(ruleIds(await lint(code, 'packages/domain/src/a/b/c/d.ts'))).toContain(
+      'domain-isolation/no-escaping-relative-import',
+    );
+  });
+
+  it('autorise un chemin avec .. qui reste dans src/', async () => {
+    const code =
+      "import { a } from './a/../dates.js';\nimport { b } from './a/b/../../../settings.js';\nexport const c = [a, b];";
+    expect(await lint(code)).toEqual([]);
+  });
+
+  it('autorise ../../../settings.js depuis src/a/b/c/', async () => {
+    const code = "import { a } from '../../../settings.js';\nexport const b = a;";
+    expect(await lint(code, 'packages/domain/src/a/b/c/d.ts')).toEqual([]);
+  });
+
+  it.each(['packages', 'apps'])('autorise un sous-dossier interne nommé %s', async (name) => {
+    const code = `import { a } from './${name}/x.js';\nimport { b } from '../${name}/y.js';\nexport const c = [a, b];`;
+    expect(await lint(code)).toEqual([]);
   });
 
   it('autorise les imports relatifs internes au domaine', async () => {
@@ -159,6 +200,21 @@ describe('domain-isolation : code pur et exemptions', () => {
       'export type U = T;',
     ].join('\n');
     expect(await lint(code)).toEqual([]);
+  });
+
+  it.each([
+    ['obj.Math', 'export const a = { Math: 1 }.Math;'],
+    ['propriété Math', 'const o = { Math: 1 };\nexport const a = o.Math;'],
+    ['clé { Math: 1 }', 'export const a = { Math: 1 };'],
+  ])('ne signale pas %s (pas une référence de variable)', async (_name, code) => {
+    expect(await lint(code)).toEqual([]);
+  });
+
+  it.each(['mts', 'cts', 'js', 'mjs', 'cjs', 'tsx'])('couvre les fichiers .%s', async (ext) => {
+    const code = ext === 'cjs' ? 'module.exports = new Date();' : 'export const a = new Date();';
+    expect(ruleIds(await lint(code, `packages/domain/src/load/x.${ext}`))).toContain(
+      'no-restricted-globals',
+    );
   });
 
   it('exempte les fichiers *.test.ts du domaine', async () => {
