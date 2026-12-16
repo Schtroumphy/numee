@@ -1,11 +1,11 @@
 server {
-  listen 8080;
+  listen ${WEB_CONTAINER_PORT};
   root /usr/share/nginx/html;
   index index.html;
 
-  # Proxy vers l'API (service compose « api »). Port à confirmer avec rgv.8.
+  # Proxy vers l'API (service compose « api »). Ports injectés par envsubst (WEB_CONTAINER_PORT, API_PORT).
   location /api/ {
-    proxy_pass http://api:3000/;
+    proxy_pass http://api:${API_PORT}/;
     proxy_set_header Host $host;
   }
 

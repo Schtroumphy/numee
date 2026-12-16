@@ -9,6 +9,8 @@ RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @numee/web build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+# envsubst (entrypoint nginx) génère conf.d/default.conf depuis le gabarit.
+ENV WEB_CONTAINER_PORT=8080 API_PORT=3000
+COPY docker/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080

@@ -199,6 +199,14 @@ describe('Scripts pnpm et Makefile', () => {
     expect(src).toMatch(/ps\.stdout\.trim\(\) !== ''/);
   });
 
+  it('CA6 · nginx utilise les ports configurables via envsubst', () => {
+    const tpl = read('docker/nginx.conf.template');
+    expect(tpl).toContain('${WEB_CONTAINER_PORT}');
+    expect(tpl).toContain('${API_PORT}');
+    expect(read('docker/web.Dockerfile')).toContain('/etc/nginx/templates/');
+    expect(read('docker-compose.yml')).toMatch(/WEB_CONTAINER_PORT: \$\{WEB_CONTAINER_PORT/);
+  });
+
   it('Makefile · alias minces vers pnpm', () => {
     const mk = read('Makefile');
     expect(mk).toMatch(/^\.PHONY:/m);

@@ -12,8 +12,8 @@ Il faut lancer la base (Postgres 16), l'API et le web en local avec Docker Compo
 
 1. Scripts d'orchestration en Node sans dépendance (`tools/*.mjs`, `node:child_process`, `node:http`) plutôt qu'en shell ou en paquet npm : messages français centralisés, portable, testable avec Vitest. Le Makefile n'est qu'un alias.
 2. `docs:serve` utilise `node:http` : aucun paquet de serveur statique.
-3. Dockerfiles multi-étapes rédigés mais non vérifiables tant que rgv.5 et rgv.8 ne fournissent pas de script `build`. Seuls `docker compose config` et le démarrage de `db` sont validés ici. Web de prod : nginx avec proxy `/api` (à confirmer avec rgv.8).
-4. Override de dev par profils : `api` et `web` portent le profil `app` dans `docker-compose.override.yml`. `docker compose up` en dev ne lance que `db`. `deploy:local` utilise `-f docker-compose.yml` (sans override) : tout démarre, la base n'est pas publiée.
+3. Dockerfiles multi-étapes rédigés mais non vérifiables tant que rgv.5 et rgv.8 ne fournissent pas de script `build`. Seuls `docker compose config` et le démarrage de `db` sont validés ici. Web de prod : nginx avec proxy `/api` ; `docker/nginx.conf.template` est rendu par envsubst (`WEB_CONTAINER_PORT`, `API_PORT`).
+4. Override de dev par profils : `api` et `web` portent le profil `app` dans `docker-compose.override.yml`. `docker compose up` en dev ne lance que `db`. `deploy:local` utilise `-f docker-compose.yml` (sans override) : tout démarre, la base n'est pas publiée, donc les migrations s'exécutent dans la stack (`docker compose run --rm api pnpm db:migrate`).
 
 ## Conséquences
 
