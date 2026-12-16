@@ -1,7 +1,7 @@
 /* global fetch */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { decideHealth, decideMigrations } from './lib/deploy.mjs';
+import { decideHealth, decideMigrations, decideWebProbe } from './lib/deploy.mjs';
 import { spawnSync } from 'node:child_process';
 import { requireDocker, run } from './lib/docker.mjs';
 import { ROOT, loadEnv, requireEnvFile } from './lib/env.mjs';
@@ -11,6 +11,15 @@ const COMPOSE = ['compose', '-f', 'docker-compose.yml'];
 function fail(step, code) {
   console.error(`Échec de l'étape « ${step} » (code ${code}).`);
   process.exit(code);
+}
+
+async function probe(url) {
+  try {
+    const response = await fetch(url);
+    return { status: response.status, contentType: response.headers.get('content-type') };
+  } catch {
+    return { status: null, contentType: null };
+  }
 }
 
 async function healthStatus(url) {
@@ -26,15 +35,15 @@ requireEnvFile();
 requireDocker();
 const env = loadEnv();
 
-console.log('1/4 Construction des images…');
+console.log('1/5 Construction des images…');
 let code = run('docker', [...COMPOSE, 'build']);
 if (code !== 0) fail('build', code);
 
-console.log('2/4 Démarrage des services…');
+console.log('2/5 Démarrage des services…');
 code = run('docker', [...COMPOSE, 'up', '-d', '--wait']);
 if (code !== 0) fail('démarrage', code);
 
-console.log('3/4 Migrations…');
+console.log('3/5 Migrations…');
 const rootScripts = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')).scripts ?? {};
 const migrations = decideMigrations(rootScripts);
 if (migrations.run) {
@@ -45,7 +54,7 @@ if (migrations.run) {
   console.log('Étape ignorée : migrations non disponibles.');
 }
 
-console.log('4/4 Santé…');
+console.log('4/5 Santé…');
 const services = spawnSync('docker', [...COMPOSE, 'config', '--services'], {
   cwd: ROOT,
   encoding: 'utf8',
@@ -72,4 +81,21 @@ if (health.outcome === 'failed') {
 console.log(
   health.outcome === 'ok' ? 'API en bonne santé.' : 'Étape ignorée : santé non disponible.',
 );
+
+console.log('5/5 Sonde web (/ et /api/health via nginx)…');
+const webDeclared = services.status === 0 && services.stdout.split(/\r?\n/).includes('web');
+const webBase = `http://localhost:${env.WEB_PORT || 5173}`;
+let root = await probe(`${webBase}/`);
+let viaNginx = await probe(`${webBase}/api/health`);
+for (let i = 0; webDeclared && (root.status === null || viaNginx.status === null) && i < 15; i++) {
+  await new Promise((done) => setTimeout(done, 1000));
+  root = await probe(`${webBase}/`);
+  viaNginx = await probe(`${webBase}/api/health`);
+}
+const web = decideWebProbe({ webDeclared, root, api: viaNginx });
+if (web.outcome === 'failed') {
+  console.error(web.message);
+  process.exit(1);
+}
+console.log(web.outcome === 'ok' ? 'Web en ligne.' : 'Étape ignorée : web non déclaré.');
 console.log('Déploiement local terminé.');

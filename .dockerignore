@@ -8,3 +8,4 @@ backups
 docs
 .beads
 .claude
+**/dist

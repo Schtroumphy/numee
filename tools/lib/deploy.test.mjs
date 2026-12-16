@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideHealth } from './deploy.mjs';
+import { decideHealth, decideWebProbe } from './deploy.mjs';
 
 describe('decideHealth', () => {
   it('ignore quand api non déclarée', () => {
@@ -19,5 +19,55 @@ describe('decideHealth', () => {
   });
   it('2xx : ok', () => {
     expect(decideHealth({ apiDeclared: true, apiRunning: true, status: 200 }).outcome).toBe('ok');
+  });
+});
+
+describe('decideWebProbe', () => {
+  const html = { status: 200, contentType: 'text/html; charset=utf-8' };
+  const up = { status: 200, contentType: 'application/json; charset=utf-8' };
+  it('ignore quand web non déclaré', () => {
+    expect(
+      decideWebProbe({ webDeclared: false, root: { status: null, contentType: null }, api: up })
+        .outcome,
+    ).toBe('skipped');
+  });
+  it('ok : HTML sur / et /api/health en 2xx', () => {
+    expect(decideWebProbe({ webDeclared: true, root: html, api: up }).outcome).toBe('ok');
+  });
+  it('échec : / injoignable', () => {
+    const r = decideWebProbe({
+      webDeclared: true,
+      root: { status: null, contentType: null },
+      api: up,
+    });
+    expect(r.outcome).toBe('failed');
+    expect(r.message).toContain('injoignable');
+  });
+  it('échec : / hors HTML', () => {
+    const r = decideWebProbe({
+      webDeclared: true,
+      root: { status: 200, contentType: 'application/json' },
+      api: up,
+    });
+    expect(r.outcome).toBe('failed');
+    expect(r.message).toContain('HTML');
+  });
+  it('échec : /api/health en 200 HTML (repli SPA)', () => {
+    const r = decideWebProbe({
+      webDeclared: true,
+      root: html,
+      api: { status: 200, contentType: 'text/html' },
+    });
+    expect(r.outcome).toBe('failed');
+    expect(r.message).toContain('JSON');
+  });
+  it('échec : /api/health en 502 via nginx', () => {
+    const r = decideWebProbe({
+      webDeclared: true,
+      root: html,
+      api: { status: 502, contentType: 'text/html' },
+    });
+    expect(r.outcome).toBe('failed');
+    expect(r.message).toContain('/api/health');
   });
 });
