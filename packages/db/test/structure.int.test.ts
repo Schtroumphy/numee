@@ -2,6 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { createTestPool, q } from './helpers';
 
+/**
+ * Tables sans `user_id` : liste blanche explicite (ADR 0007 §7). `verification` est une table
+ * technique de Better Auth (jetons identifiés par `identifier`), pas une table métier.
+ */
+const TABLES_WITHOUT_USER_ID = ['verification'];
+
 let pool: pg.Pool;
 let tables: string[];
 
@@ -20,7 +26,9 @@ afterAll(async () => {
 
 describe('garde-fou de structure (CA3, CA4, CA8)', () => {
   it('le schéma public contient au moins users et user_settings', () => {
-    expect(tables).toEqual(expect.arrayContaining(['users', 'user_settings']));
+    expect(tables).toEqual(
+      expect.arrayContaining(['users', 'user_settings', 'session', 'account', 'verification']),
+    );
   });
 
   it('CA3 · toute table a un id uuid, created_at, updated_at (timestamptz non nuls) et son trigger updated_at', async () => {
@@ -49,7 +57,9 @@ describe('garde-fou de structure (CA3, CA4, CA8)', () => {
   });
 
   it('CA8 · toute table métier (hors users) a user_id NOT NULL, indexé, FK vers users', async () => {
-    for (const table of tables.filter((t) => t !== 'users')) {
+    for (const table of tables.filter(
+      (t) => t !== 'users' && !TABLES_WITHOUT_USER_ID.includes(t),
+    )) {
       const cols = await q(
         pool,
         `SELECT is_nullable, data_type FROM information_schema.columns
