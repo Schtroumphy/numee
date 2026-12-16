@@ -1,0 +1,11 @@
+pnpm-lock.yaml
+.beads
+docs/**/*.html
+AGENTS.md
+node_modules
+dist
+coverage
+.claude
+CLAUDE.md
+docs/PRD.md
+docs/adr/0000-template.md

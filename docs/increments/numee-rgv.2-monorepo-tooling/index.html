@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>numee-rgv.2 — Monorepo et outillage qualité</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:18px/1.5 system-ui;background:#faf6ee;color:#4a443d}
+section{display:none;min-height:100vh;box-sizing:border-box;padding:3rem 4rem}
+section.on{display:block}h1,h2{color:#5f7f5a}.card{background:#fff;border-radius:12px;padding:1rem 1.5rem}
+nav{position:fixed;bottom:1rem;right:1.5rem;font-size:.85rem;color:#8a8278}
+</style></head><body>
+<section class="on"><h1>numee-rgv.2 · Monorepo et outillage qualité</h1><p>16 décembre 2026 · branche <code>feature/numee-rgv.2-monorepo-tooling</code> · <a href="../../specs/numee-rgv.2.md">spec</a> · <a href="../../plans/numee-rgv.2.md">plan</a></p><p>Epic 0 · Socle P0 (numee-rgv)</p></section>
+<section><h2>Le besoin</h2><p>En tant que développeuse de Numee (Prysca et les agents), je veux un dépôt en espaces de travail avec des contrôles qualité automatiques à chaque commit, pour garder code et historique homogènes dès le premier jour.</p><ul>
+<li>CA1 : six espaces reconnus après un seul <code>pnpm install</code>.</li>
+<li>CA2 à CA4 : typage strict, lint et format vérifiables et corrigeables à la racine.</li>
+<li>CA5 à CA7 : avant commit, seuls les fichiers indexés sont contrôlés ; lint en échec refuse, format corrigé seul.</li>
+<li>CA8 et CA9 : message gitmoji conforme accepté, neuf cas de non-conformité refusés en français.</li>
+<li>CA10 et CA11 : hooks actifs sans manipulation ; commandes et format documentés.</li>
+</ul></section>
+<section><h2>Ce qui a changé</h2><div class="card"><p><strong>Avant :</strong> dépôt sans espaces ni contrôle (commit <code>🎉 init</code> seul).</p><p><strong>Après :</strong> pas d'écran, de l'outillage.</p><ul>
+<li>Six coquilles <code>@numee/web|api|domain|shared|db|e2e</code> (<code>src/index.ts</code> vide).</li>
+<li><code>tsconfig.base.json</code> strict ; ESLint (flat) + Prettier + EditorConfig.</li>
+<li>Husky : <code>pre-commit</code> (lint-staged) et <code>commit-msg</code> (commitlint avec plugin gitmoji maison).</li>
+<li>Scripts : <code>typecheck</code>, <code>lint</code>, <code>lint:fix</code>, <code>format</code>, <code>format:fix</code>, <code>test:commitlint</code>, <code>check</code>.</li>
+<li>README en français, <code>tools/verify-hooks.sh</code>.</li></ul></div></section>
+<section><h2>Architecture</h2><pre class="mermaid">flowchart LR
+  Dev[git commit] --> H1[.husky/pre-commit]
+  Dev --> H2[.husky/commit-msg]
+  H1 --> LS[lint-staged]
+  LS --> ES[ESLint --fix]
+  LS --> PR[Prettier --write]
+  H2 --> CL[commitlint]
+  CL --> PL[tools/commitlint/gitmoji-plugin.mjs]
+  WS[pnpm-workspace.yaml] --> E1[apps/web, apps/api]
+  WS --> E2[packages/domain, shared, db]
+  WS --> E3[e2e]
+  TB[tsconfig.base.json] --> E1
+  TB --> E2
+  TB --> E3</pre></section>
+<section><h2>Flux</h2><pre class="mermaid">sequenceDiagram
+  actor P as Dev
+  participant G as git
+  participant H as Husky
+  participant L as lint-staged
+  participant C as commitlint
+  P->>G: git commit
+  G->>H: pre-commit
+  H->>L: fichiers indexés
+  L-->>H: corrige ou échoue (ESLint, Prettier)
+  G->>H: commit-msg
+  H->>C: message
+  C-->>G: accepté, ou refusé avec règle en français</pre></section>
+<section><h2>Données</h2><p>Aucun changement de schéma (pas de base de données dans cette tâche).</p></section>
+<section><h2>⚠️ Points critiques</h2><ul>
+<li><strong>TypeScript fixé à <code>~6.0.3</code></strong> : <code>typescript-eslint</code> n'accepte pas 7.0.2.</li>
+<li><strong>Hooks beads remplacés par Husky</strong> : <code>core.hooksPath=.husky/_</code> (créé par <code>prepare</code>). Un worktree neuf n'a pas <code>.husky/_</code> avant <code>pnpm install</code> : hooks ignorés en silence.</li>
+<li><strong>Reformatage Prettier hors périmètre annulé</strong> (commit <code>e3845d6</code>) : fichiers exclus via <code>.prettierignore</code> (dont <code>AGENTS.md</code>, <code>.beads</code>).</li>
+<li>Emoji à sélecteur U+FE0F (♻️ 🗃️ 🏗️ ⬆️) : normalisés, testés dans les deux formes. Longueur comptée en points de code.</li>
+<li>Exemptés du format : <code>Merge</code>, <code>fixup!</code>, <code>squash!</code>. <code>wip</code> accepté partout. Scope libre mais obligatoire <code>[a-z0-9-]+</code>.</li>
+<li>pnpm 12.23.0 plus récent que la ligne connue au brief.</li></ul></section>
+<section><h2>Tests</h2><ul><li>Unitaires : 51 tests commitlint (Vitest), verts.</li><li>Intégration : <code>tools/verify-hooks.sh</code>, 19/19 contrôles (clone jetable, hooks réels).</li><li>E2E : aucun (hors périmètre).</li><li><code>pnpm check</code> vert : typecheck des 6 espaces, ESLint, Prettier, tests commitlint.</li></ul></section>
+<section><h2>Décisions</h2><ul><li><a href="../../adr/0001-format-commit-gitmoji-commitlint.md">ADR 0001</a> : format de commit gitmoji vérifié par commitlint.</li><li><a href="../../adr/0002-versions-node-pnpm.md">ADR 0002</a> : Node et pnpm figés, mis à jour avec TypeScript <code>~6.0.3</code>.</li></ul></section>
+<section><h2>Et ensuite</h2><p>Débloque :</p><ul><li>numee-rgv.3 : Docker Compose Postgres 16, .env.example, scripts</li><li>numee-rgv.5 : apps/api Fastify, /health, repositories</li><li>numee-rgv.7 : packages/shared (Zod) et domain avec Vitest</li><li>numee-rgv.8 : apps/web (Vite, Router, Query, Tailwind, thème)</li><li>À prévoir : <code>pnpm install</code> dans <code>/task-start</code> pour chaque worktree (point 5 du plan, à confirmer).</li></ul></section>
+<nav id="n"></nav>
+<script type="module">
+import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});
+const s=[...document.querySelectorAll('section')];let i=0;
+const go=k=>{i=Math.max(0,Math.min(s.length-1,k));s.forEach((e,j)=>e.classList.toggle('on',j===i));n.textContent=`${i+1} / ${s.length} · ← →`};
+addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key))go(i+1);if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);if(e.key==='Home')go(0);if(e.key==='End')go(s.length-1)});go(0);
+</script></body></html>
