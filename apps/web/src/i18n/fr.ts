@@ -64,7 +64,6 @@ export const fr = {
       password: 'Mot de passe',
       showPassword: 'Afficher le mot de passe',
       hidePassword: 'Masquer le mot de passe',
-      passwordHint: 'Entre 8 et 128 caractères.',
     },
     validation: {
       required: 'Ce champ est obligatoire.',
