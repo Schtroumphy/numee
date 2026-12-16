@@ -5,7 +5,7 @@ import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import react from 'eslint-plugin-react';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
-import { domainIsolationConfig } from './tools/eslint/domain-isolation.mjs';
+import { domainIsolationConfigs } from './tools/eslint/domain-isolation.mjs';
 
 // Copie ESLint des motifs de apps/web/src/theme/color-patterns.ts (sans `/`, contrainte d'esquery).
 // La parité est vérifiée par apps/web/src/theme/eslint-colors.test.ts.
@@ -126,6 +126,6 @@ export default tseslint.config(
       },
     },
   },
-  domainIsolationConfig,
+  ...domainIsolationConfigs,
   prettier,
 );

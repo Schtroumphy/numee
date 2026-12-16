@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { domainIsolationConfig } from './domain-isolation.mjs';
+import { domainIsolationConfigs } from './domain-isolation.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -13,7 +13,7 @@ const eslint = new ESLint({
   overrideConfigFile: true,
   overrideConfig: [
     { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser } },
-    domainIsolationConfig,
+    ...domainIsolationConfigs,
   ],
 });
 
@@ -36,10 +36,76 @@ describe('domain-isolation : imports interdits', () => {
       'drizzle-orm/pg-core',
       "import { pgTable } from 'drizzle-orm/pg-core';\nexport const t = pgTable;",
     ],
-    ['node:fs', "import fs from 'node:fs';\nexport default fs;"],
     ['react', "import React from 'react';\nexport default React;"],
-  ])('signale l’import de %s', async (_name, code) => {
+    ['react-router', "import { Link } from 'react-router';\nexport default Link;"],
+    [
+      '@tanstack/react-query',
+      "import { useQuery } from '@tanstack/react-query';\nexport default useQuery;",
+    ],
+  ])('signale l’import de %s (bibliothèque ou paquet)', async (_name, code) => {
     expect(ruleIds(await lint(code))).toContain('no-restricted-imports');
+  });
+
+  it.each([
+    ['node:fs', "import fs from 'node:fs';\nexport default fs;"],
+    ['fs', "import fs from 'fs';\nexport default fs;"],
+    ['path', "import path from 'path';\nexport default path;"],
+    ['crypto', "import crypto from 'crypto';\nexport default crypto;"],
+    ['os', "import os from 'os';\nexport default os;"],
+    ['child_process', "import cp from 'child_process';\nexport default cp;"],
+    ['http', "import http from 'http';\nexport default http;"],
+    ['https', "import https from 'https';\nexport default https;"],
+    ['net', "import net from 'net';\nexport default net;"],
+    ['stream', "import stream from 'stream';\nexport default stream;"],
+    ['url', "import url from 'url';\nexport default url;"],
+    ['util', "import util from 'util';\nexport default util;"],
+    ['worker_threads', "import w from 'worker_threads';\nexport default w;"],
+    ['fs/promises', "import fsp from 'fs/promises';\nexport default fsp;"],
+  ])('signale l’import du builtin Node %s (avec ou sans préfixe)', async (_name, code) => {
+    expect(ruleIds(await lint(code))).toContain('no-restricted-imports');
+  });
+
+  it.each([
+    ['fastify', "import Fastify from 'fastify';\nexport default Fastify;"],
+    ['@fastify/cors', "import cors from '@fastify/cors';\nexport default cors;"],
+    ['better-auth', "import { betterAuth } from 'better-auth';\nexport default betterAuth;"],
+    ['vite', "import { defineConfig } from 'vite';\nexport default defineConfig;"],
+    ['pg', "import pg from 'pg';\nexport default pg;"],
+    ['postgres', "import postgres from 'postgres';\nexport default postgres;"],
+  ])('signale l’import serveur/outil %s', async (_name, code) => {
+    expect(ruleIds(await lint(code))).toContain('no-restricted-imports');
+  });
+
+  it.each([
+    [
+      '../../../shared/src/x.js',
+      "import { a } from '../../../shared/src/x.js';\nexport const b = a;",
+    ],
+    ['../../db/src/x.js', "import { a } from '../../db/src/x.js';\nexport const b = a;"],
+    ['…/apps/web', "import { a } from '../../../../apps/web/src/x.js';\nexport const b = a;"],
+    [
+      '…/packages/shared',
+      "import { a } from '../../../packages/shared/src/x.js';\nexport const b = a;",
+    ],
+  ])('signale l’import relatif sortant %s', async (_name, code) => {
+    expect(ruleIds(await lint(code))).toContain('no-restricted-imports');
+  });
+
+  it('signale un import relatif sortant depuis un fichier à la racine de src/', async () => {
+    const code = "import { a } from '../../shared/src/x.js';\nexport const b = a;";
+    expect(ruleIds(await lint(code, 'packages/domain/src/y.ts'))).toContain(
+      'no-restricted-imports',
+    );
+  });
+
+  it('autorise les imports relatifs internes au domaine', async () => {
+    const code = [
+      "import { a } from './dates.js';",
+      "import { b } from '../settings.js';",
+      "import { c } from './pg/x.js';",
+      'export const d = [a, b, c];',
+    ].join('\n');
+    expect(await lint(code)).toEqual([]);
   });
 });
 
@@ -53,7 +119,32 @@ describe('domain-isolation : globales et aléa interdits', () => {
     ['process', 'export const a = process.env;', 'no-restricted-globals'],
     ['setTimeout', 'export const a = setTimeout(() => 1, 1);', 'no-restricted-globals'],
     ['setInterval', 'export const a = setInterval(() => 1, 1);', 'no-restricted-globals'],
+    ['Temporal', 'export const a = Temporal.Now.instant();', 'no-restricted-globals'],
+    ['fetch', "export const a = fetch('x');", 'no-restricted-globals'],
+    ['setImmediate', 'export const a = setImmediate(() => 1);', 'no-restricted-globals'],
+    ['queueMicrotask', 'export const a = queueMicrotask(() => 1);', 'no-restricted-globals'],
+    ['structuredClone', 'export const a = structuredClone({});', 'no-restricted-globals'],
+    ['require', "export const a = require('fs');", 'no-restricted-globals'],
+    ['globalThis.Date', 'export const a = new globalThis.Date();', 'no-restricted-globals'],
+    ['globalThis.Date.now', 'export const a = globalThis.Date.now();', 'no-restricted-globals'],
+    ['globalThis.Intl', 'export const a = globalThis.Intl;', 'no-restricted-globals'],
+    ['window', 'export const a = window.Date;', 'no-restricted-globals'],
+    ['self', 'export const a = self.Date;', 'no-restricted-globals'],
+    ['global', 'export const a = global.Date;', 'no-restricted-globals'],
     ['Math.random', 'export const a = Math.random();', 'no-restricted-syntax'],
+    ["Math['random']", "export const a = Math['random']();", 'no-restricted-syntax'],
+    [
+      'Math[calculé]',
+      "const k = 'ran' + 'dom';\nexport const a = Math[k]();",
+      'no-restricted-syntax',
+    ],
+    [
+      'destructuration',
+      'const { random } = Math;\nexport const a = random();',
+      'no-restricted-syntax',
+    ],
+    ['alias de Math', 'const M = Math;\nexport const a = M.floor(1);', 'no-restricted-syntax'],
+    ['import()', "export const a = import('fs');", 'no-restricted-syntax'],
   ])('signale %s', async (_name, code, ruleId) => {
     expect(ruleIds(await lint(code))).toContain(ruleId);
   });
