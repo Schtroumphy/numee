@@ -33,6 +33,9 @@ export default tseslint.config(
       '.claude',
       'docs/**/*.html',
       'pnpm-lock.yaml',
+      'e2e/test-results',
+      'e2e/playwright-report',
+      'e2e/logs',
     ],
   },
   js.configs.recommended,
@@ -100,6 +103,12 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    // Playwright : le premier argument des fixtures peut être un motif vide ({}).
+    files: ['e2e/**/*.ts'],
+    languageOptions: { globals: globals.node },
+    rules: { 'no-empty-pattern': 'off' },
   },
   {
     files: ['apps/web/vite.config.ts'],

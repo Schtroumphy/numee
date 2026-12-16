@@ -10,3 +10,6 @@ CLAUDE.md
 docs/PRD.md
 docs/adr/0000-template.md
 drizzle/meta
+e2e/test-results
+e2e/playwright-report
+e2e/logs
