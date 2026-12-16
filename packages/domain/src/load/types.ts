@@ -2,7 +2,7 @@ import type { LoadItemType } from '../settings.js';
 
 /** Date calendaire sans fuseau, `YYYY-MM-DD` (ex. '2026-12-16'). */
 export type CalendarDate = string;
-/** Instant ISO 8601 : `YYYY-MM-DDTHH:mm[:ss[.SSS]]` suivi de `Z` ou `±HH:MM`. */
+/** Instant ISO 8601 : `YYYY-MM-DDTHH:mm[:ss[.f à fffffffff]]` suivi de `Z`, `±HH:MM` ou `±HHMM` (−12:00 à +14:00). */
 export type IsoInstant = string;
 /** Jour ISO : 1 = lundi … 7 = dimanche. */
 export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;

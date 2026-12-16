@@ -118,6 +118,24 @@ describe('parseInstantMs', () => {
     expect(parseInstantMs('1969-12-31T23:59:59Z')).toBe(-1000);
   });
 
+  it('tronque la fraction de 4 à 9 chiffres à la milliseconde', () => {
+    expect(parseInstantMs('1970-01-01T00:00:01.1234Z')).toBe(1123);
+    expect(parseInstantMs('1970-01-01T00:00:01.123999999Z')).toBe(1123);
+    expect(parseInstantMs('1970-01-01T00:00:01.000000001Z')).toBe(1000);
+    expect(parseInstantMs('1970-01-01T00:00:01.9999Z')).toBe(1999);
+  });
+
+  it('accepte les décalages ±HHMM comme ±HH:MM, aux bornes −12:00 et +14:00', () => {
+    expect(parseInstantMs('1970-01-02T00:00:00+0100')).toBe(82_800_000);
+    expect(parseInstantMs('1970-01-01T00:00:00-0230')).toBe(9_000_000);
+    expect(parseInstantMs('1970-01-02T00:00:00+14:00')).toBe(86_400_000 - 14 * 3_600_000);
+    expect(parseInstantMs('1970-01-01T00:00:00-12:00')).toBe(12 * 3_600_000);
+    expect(parseInstantMs('1970-01-01T00:00:00+1400')).toBe(-14 * 3_600_000);
+    expect(parseInstantMs('1970-01-01T00:00:00-1200')).toBe(12 * 3_600_000);
+    expect(parseInstantMs('1970-01-01T00:00:00+00:00')).toBe(0);
+    expect(parseInstantMs('1970-01-01T00:00:00-00:00')).toBe(0);
+  });
+
   it.each([
     '2026-12-16T10:00',
     '2026-12-16T10:00:00',
@@ -129,8 +147,15 @@ describe('parseInstantMs', () => {
     '2026-12-16T10:60:00Z',
     '2026-12-16T10:00:60Z',
     '2026-12-16T10:00:00.Z',
-    '2026-12-16T10:00:00.1234Z',
-    '2026-12-16T10:00:00+0100',
+    '2026-12-16T10:00:00.1234567890Z',
+    '2026-12-16T10:00:00+14:01',
+    '2026-12-16T10:00:00+1401',
+    '2026-12-16T10:00:00+15:00',
+    '2026-12-16T10:00:00-12:01',
+    '2026-12-16T10:00:00-1201',
+    '2026-12-16T10:00:00-13:00',
+    '2026-12-16T10:00:00+01:60',
+    '2026-12-16T10:00:00+01:0',
     '2026-12-16T10:00:00+01',
     '2026-02-30T10:00:00Z',
     '2026-12-16T10:00:00z',

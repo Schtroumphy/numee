@@ -7,7 +7,7 @@ const MS_PER_DAY = 86_400_000;
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const INSTANT_PATTERN =
-  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(?:(Z)|([+-])(\d{2}):(\d{2}))$/;
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(?:(Z)|([+-])(\d{2}):?(\d{2}))$/;
 
 function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -34,6 +34,11 @@ function isRealDate(year: number, month: number, day: number): boolean {
   return year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
 }
 
+/** Décalage UTC valide : −12:00 à +14:00 (`Z` et absence de décalage = +00:00). */
+function isValidOffset(sign: string | undefined, totalMinutes: number): boolean {
+  return totalMinutes <= (sign === '-' ? 12 * 60 : 14 * 60);
+}
+
 /** Valide `YYYY-MM-DD` (année 0001-9999, mois/jour réels, bissextiles) et retourne le nombre de jours depuis 1970-01-01. @throws LoadInputError 'invalid-date' */
 export function parseCalendarDate(date: CalendarDate): number {
   const match = DATE_PATTERN.exec(date);
@@ -58,7 +63,7 @@ export function daysBetween(from: CalendarDate, to: CalendarDate): number {
   return parseCalendarDate(to) - parseCalendarDate(from);
 }
 
-/** Instant ISO -> millisecondes depuis l'époque, par calcul entier (sans Date). Exige T, minutes, et Z ou ±HH:MM ; secondes 00-59 ; fraction 1 à 3 chiffres. 24:00 refusé. @throws LoadInputError 'invalid-instant' */
+/** Instant ISO -> millisecondes depuis l'époque, par calcul entier (sans Date). Exige T, minutes, et Z ou ±HH:MM / ±HHMM (−12:00 à +14:00) ; secondes 00-59 ; fraction de 1 à 9 chiffres, tronquée à la milliseconde. 24:00 refusé. @throws LoadInputError 'invalid-instant' */
 export function parseInstantMs(instant: IsoInstant): number {
   const match = INSTANT_PATTERN.exec(instant);
   const year = Number(match?.[1]);
@@ -67,7 +72,7 @@ export function parseInstantMs(instant: IsoInstant): number {
   const hours = Number(match?.[4]);
   const minutes = Number(match?.[5]);
   const seconds = Number(match?.[6] ?? 0);
-  const millis = Number((match?.[7] ?? '').padEnd(3, '0'));
+  const millis = Number((match?.[7] ?? '').slice(0, 3).padEnd(3, '0'));
   const offsetHours = Number(match?.[10] ?? 0);
   const offsetMinutes = Number(match?.[11] ?? 0);
   if (
@@ -76,8 +81,8 @@ export function parseInstantMs(instant: IsoInstant): number {
     hours > 23 ||
     minutes > 59 ||
     seconds > 59 ||
-    offsetHours > 23 ||
-    offsetMinutes > 59
+    offsetMinutes > 59 ||
+    !isValidOffset(match?.[9], offsetHours * 60 + offsetMinutes)
   ) {
     throw new LoadInputError('invalid-instant', instant);
   }
