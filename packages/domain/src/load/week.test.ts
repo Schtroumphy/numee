@@ -300,3 +300,31 @@ describe('computeWeekLoad : erreurs', () => {
     ).toBe('invalid-instant');
   });
 });
+
+describe('computeWeekLoad : éléments inconnus et sommes', () => {
+  it('rejette un type d’élément hors LOAD_ITEM_TYPES avec invalid-item', () => {
+    const item = { kind: 'personal', id: 'x', type: 'meeting', points: 1 } as unknown as LoadItem;
+    expect(codeOf(() => computeWeekLoad(input({ items: [item] })))).toBe('invalid-item');
+  });
+
+  it('rejette un kind inconnu avec invalid-item', () => {
+    const item = { kind: 'other', id: 'x', points: 1 } as unknown as LoadItem;
+    expect(codeOf(() => computeWeekLoad(input({ items: [item] })))).toBe('invalid-item');
+  });
+
+  it('rejette une somme perso hors entiers sûrs avec unsafe-arithmetic', () => {
+    const items = [
+      personal('a', 'todo', Number.MAX_SAFE_INTEGER),
+      personal('b', 'todo', Number.MAX_SAFE_INTEGER),
+    ];
+    expect(codeOf(() => computeWeekLoad(input({ items })))).toBe('unsafe-arithmetic');
+  });
+
+  it('rejette un total (perso + externe) hors entiers sûrs avec unsafe-arithmetic', () => {
+    const items = [
+      personal('a', 'todo', Number.MAX_SAFE_INTEGER),
+      external('e', '2026-12-17T14:00:00Z', '2026-12-17T15:00:00Z'),
+    ];
+    expect(codeOf(() => computeWeekLoad(input({ items })))).toBe('unsafe-arithmetic');
+  });
+});
