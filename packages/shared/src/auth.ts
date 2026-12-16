@@ -23,7 +23,12 @@ const signUpPassword = z
 export const signUpSchema = z.object({
   email,
   password: signUpPassword,
-  name: z.string().trim().max(NAME_MAX, 'Le nom est trop long.').optional(),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Le nom ne peut pas être vide.')
+    .max(NAME_MAX, 'Le nom est trop long.')
+    .optional(),
 });
 export type SignUpInput = z.infer<typeof signUpSchema>;
 
