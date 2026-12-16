@@ -1,5 +1,11 @@
 import { and, asc, eq, getTableColumns } from 'drizzle-orm';
-import { annualGoals, lifeDomains, type AnnualGoal, type Database } from '@numee/db';
+import {
+  annualGoals,
+  lifeDomains,
+  type AnnualGoal,
+  type Database,
+  type NewAnnualGoal,
+} from '@numee/db';
 import type { CreateAnnualGoalInput, UpdateAnnualGoalInput } from '@numee/shared';
 import { isSafeUploadRelativePath } from '../uploads/paths.js';
 import { GoalDomainNotFoundError, InvalidImagePathError } from './errors.js';
@@ -7,8 +13,10 @@ import { GoalDomainNotFoundError, InvalidImagePathError } from './errors.js';
 const EDITABLE = ['year', 'domainId', 'title', 'description', 'progress'] as const;
 
 /** Ne garde que les colonnes éditables définies : `id`, `userId`, `status`, `imagePath`, dates ignorés. */
-function editableValues(patch: UpdateAnnualGoalInput): Partial<UpdateAnnualGoalInput> {
-  const kept: Partial<UpdateAnnualGoalInput> = {};
+function editableValues(
+  patch: UpdateAnnualGoalInput,
+): Partial<Pick<NewAnnualGoal, (typeof EDITABLE)[number]>> {
+  const kept: Partial<Pick<NewAnnualGoal, (typeof EDITABLE)[number]>> = {};
   for (const key of EDITABLE) {
     const value = patch[key];
     if (value !== undefined) Object.assign(kept, { [key]: value });
@@ -33,10 +41,7 @@ export function createAnnualGoalsRepository(db: Database, userId: string) {
     return row ?? null;
   }
 
-  async function change(
-    id: string,
-    values: Partial<typeof annualGoals.$inferInsert>,
-  ): Promise<AnnualGoal | null> {
+  async function change(id: string, values: Partial<NewAnnualGoal>): Promise<AnnualGoal | null> {
     const [row] = await db.update(annualGoals).set(values).where(mine(id)).returning();
     return row ?? null;
   }
