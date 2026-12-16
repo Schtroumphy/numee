@@ -24,7 +24,7 @@ describe('decideHealth', () => {
 
 describe('decideWebProbe', () => {
   const html = { status: 200, contentType: 'text/html; charset=utf-8' };
-  const up = { status: 200 };
+  const up = { status: 200, contentType: 'application/json; charset=utf-8' };
   it('ignore quand web non déclaré', () => {
     expect(
       decideWebProbe({ webDeclared: false, root: { status: null, contentType: null }, api: up })
@@ -52,8 +52,21 @@ describe('decideWebProbe', () => {
     expect(r.outcome).toBe('failed');
     expect(r.message).toContain('HTML');
   });
+  it('échec : /api/health en 200 HTML (repli SPA)', () => {
+    const r = decideWebProbe({
+      webDeclared: true,
+      root: html,
+      api: { status: 200, contentType: 'text/html' },
+    });
+    expect(r.outcome).toBe('failed');
+    expect(r.message).toContain('JSON');
+  });
   it('échec : /api/health en 502 via nginx', () => {
-    const r = decideWebProbe({ webDeclared: true, root: html, api: { status: 502 } });
+    const r = decideWebProbe({
+      webDeclared: true,
+      root: html,
+      api: { status: 502, contentType: 'text/html' },
+    });
     expect(r.outcome).toBe('failed');
     expect(r.message).toContain('/api/health');
   });

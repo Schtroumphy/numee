@@ -43,5 +43,11 @@ export function decideWebProbe({ webDeclared, root, api }) {
       message: `Sonde web échouée sur /api/health via nginx (statut : ${api.status ?? 'injoignable'}).`,
     };
   }
+  if (!(api.contentType ?? '').toLowerCase().includes('application/json')) {
+    return {
+      outcome: 'failed',
+      message: 'La sonde /api/health ne renvoie pas du JSON (repli SPA ?).',
+    };
+  }
   return { outcome: 'ok' };
 }
