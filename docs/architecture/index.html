@@ -25,5 +25,18 @@ flowchart LR
   WS[pnpm-workspace] --> Esp[6 espaces @numee/*]
   Base[tsconfig.base strict] --> Esp
 </pre>
+<h2>Exécution locale (numee-rgv.3)</h2>
+<p>Docker Compose : <code>db</code> (Postgres 16, volume <code>pgdata</code>) ; <code>api</code> et <code>web</code> (nginx, proxy <code>/api</code>) déclarés mais non vérifiables avant rgv.5 et rgv.8. En dev, l'override ne lance que <code>db</code> (profil <code>app</code> pour le reste). Voir <a href="../adr/0003-outillage-docker-scripts-node.md">ADR 0003</a>.</p>
+<pre class="mermaid">
+flowchart LR
+  Pnpm[pnpm / Makefile] --> Tools[tools/*.mjs]
+  Tools --> Compose[docker compose]
+  Compose --> DB[(db · pgdata)]
+  Compose -.profil app.-> Api[api + volume uploads]
+  Compose -.profil app.-> Web[web · nginx]
+  Web -->|proxy /api| Api
+  Api --> DB
+  Tools --> Docs[docs:serve · :4000]
+</pre>
 <script type="module">import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});</script>
 </body></html>

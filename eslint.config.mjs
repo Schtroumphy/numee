@@ -26,5 +26,16 @@ export default tseslint.config(
     files: ['**/*.{js,mjs,cjs}', 'tools/**'],
     extends: [tseslint.configs.disableTypeChecked],
   },
+  {
+    files: ['tools/**/*.mjs', '*.mjs'],
+    languageOptions: {
+      globals: {
+        console: 'readonly',
+        process: 'readonly',
+        URL: 'readonly',
+        setTimeout: 'readonly',
+      },
+    },
+  },
   prettier,
 );

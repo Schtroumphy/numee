@@ -9,13 +9,19 @@
   },
   "scripts": {
     "prepare": "husky",
+    "dev": "node tools/dev.mjs",
+    "deploy:local": "node tools/deploy-local.mjs",
+    "db:backup": "node tools/db-backup.mjs",
+    "db:restore": "node tools/db-restore.mjs",
+    "docs:serve": "node tools/serve-docs.mjs",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
     "test:commitlint": "vitest run tools/commitlint",
-    "check": "pnpm typecheck && pnpm lint && pnpm format && pnpm test:commitlint"
+    "check": "pnpm typecheck && pnpm lint && pnpm format && pnpm test:tools",
+    "test:tools": "vitest run tools"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

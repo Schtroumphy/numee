@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>numee-rgv.3 — Docker Compose, Postgres 16, scripts</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:18px/1.5 system-ui;background:#faf6ee;color:#4a443d}
+section{display:none;min-height:100vh;box-sizing:border-box;padding:3rem 4rem}
+section.on{display:block}h1,h2{color:#5f7f5a}.card{background:#fff;border-radius:12px;padding:1rem 1.5rem}
+nav{position:fixed;bottom:1rem;right:1.5rem;font-size:.85rem;color:#8a8278}
+</style></head><body>
+<section class="on"><h1>numee-rgv.3 · Docker Compose, Postgres 16, .env et scripts</h1><p>2026-12-16 · branche <code>feature/numee-rgv.3-docker-compose-postgres</code> · <a href="../../specs/numee-rgv.3.md">spec</a> · <a href="../../specs/numee-rgv.3-plan.md">plan</a> · Epic 0 · Socle P0</p></section>
+<section><h2>Le besoin</h2><p>En tant que développeuse de Numee, je veux démarrer la base (ou toute l'application) en une commande, configurée par variables d'environnement, pour développer avec hot reload et déployer en local de façon reproductible.</p><ul>
+<li>CA1 : <code>pnpm dev</code> démarre seul un Postgres 16 « healthy ».</li>
+<li>CA2 : les données survivent à un arrêt/relance sans suppression de volume.</li>
+<li>CA3 : <code>.env.example</code> versionné, commenté en français, <code>.env</code> ignoré.</li>
+<li>CA4 : <code>docker compose config</code> valide, avec <code>db</code>, <code>api</code>, <code>web</code>, volumes <code>pgdata</code> et <code>uploads</code>.</li>
+<li>CA5 : <code>.env</code> absent, échec avec message français.</li>
+<li>CA6 : <code>deploy:local</code> enchaîne build, up, migrations, santé ; étape manquante signalée « ignorée », échec réel non nul.</li>
+<li>CA7 : <code>docs:serve</code> sert <code>docs/</code> sur le port 4000.</li>
+<li>CA8 : <code>db:backup</code> / <code>db:restore</code> sont des squelettes (suite : numee-c9g.2).</li>
+</ul></section>
+<section><h2>Ce qui a changé</h2><div class="card"><p><b>Avant</b> : aucun moyen de lancer la base ni de servir la doc.</p><p><b>Après</b> (tâche d'outillage, aucun écran) : <code>docker-compose.yml</code> (db, api, web, volumes), <code>docker-compose.override.yml</code> (db seule en dev, profil <code>app</code>), <code>.env.example</code>, Dockerfiles et <code>nginx.conf.template</code> dans <code>docker/</code>, scripts <code>tools/*.mjs</code>, Makefile d'alias, démarrage rapide dans le README. 29 fichiers, +1145 / -1 lignes, 22 commits.</p></div></section>
+<section><h2>Architecture</h2><pre class="mermaid">flowchart LR
+  Pnpm[pnpm / Makefile] --> Tools[tools/*.mjs · Node sans dépendance]
+  Tools --> Env[.env]
+  Tools --> Compose[docker compose]
+  Compose --> DB[(db · Postgres 16 · pgdata)]
+  Compose -.profil app.-> Api[api · build non vérifié]
+  Compose -.profil app.-> Web[web · nginx · build non vérifié]
+  Api --> DB
+  Api --- Up[(volume uploads)]
+  Web -->|proxy /api| Api
+  Tools --> Docs[serve-docs · localhost:4000]</pre></section>
+<section><h2>Flux</h2><pre class="mermaid">sequenceDiagram
+  participant D as Développeuse
+  participant T as deploy-local.mjs
+  participant C as docker compose
+  D->>T: pnpm deploy:local
+  T->>T: .env présent ? Docker démarré ?
+  T->>C: build (échec attendu avant rgv.5/rgv.8)
+  T->>C: up -d --wait
+  T->>C: run --rm api pnpm db:migrate (sinon étape ignorée)
+  T->>C: GET /health (sinon étape ignorée)
+  T-->>D: code de sortie non nul si échec réel</pre></section>
+<section><h2>Données</h2><p>Aucun changement de schéma applicatif. Seuls des volumes Docker nommés sont déclarés : <code>pgdata</code> (données Postgres) et <code>uploads</code> (monté sur <code>/data/uploads</code> dans <code>api</code>).</p></section>
+<section><h2>⚠️ Points critiques</h2><ul>
+<li>Les images <code>api</code> et <code>web</code> ne sont pas vérifiables avant rgv.5 et rgv.8 : <code>deploy:local</code> échoue au build, sans masquage. Seuls <code>docker compose config</code>, <code>nginx -t</code> et le démarrage de <code>db</code> sont validés.</li>
+<li>Le compose complet ne publie pas la base ; seul l'override de dev l'expose sur 127.0.0.1. Les migrations tournent donc dans la stack.</li>
+<li>Pas de copie automatique de <code>.env</code> (CA5 prime sur le brief) : <code>make env</code> fournit la commande.</li>
+<li>Nits connus, non traités : corepack en utilisateur non root, manifests workspace, image non élaguée ; mot de passe POSTGRES non encodé dans l'URL ; secrets d'exemple acceptés par <code>deploy:local</code> ; <code>DATABASE_URL</code> hôte à aligner avec <code>POSTGRES_PORT</code> ; <code>deploy:local</code> et <code>pnpm dev</code> recréent <code>db</code> avec des configs de port différentes.</li>
+<li>Correctifs de revue : garde de chemin et EADDRINUSE dans <code>serve-docs</code>, ports nginx via envsubst, DNS Docker pour <code>api</code>, parseur <code>.env</code> sans commentaires inline.</li>
+</ul></section>
+<section><h2>Tests</h2><ul>
+<li>Unitaires (Vitest, <code>tools/</code>) : 89 tests verts selon les notes beads (étape 7), après 77 à l'étape 6.</li>
+<li>Intégration : aucune suite dédiée ; CA1, CA2, CA4, CA5, CA7, CA8 vérifiés en réel selon les notes beads.</li>
+<li>CA6 : build en échec attendu tant que rgv.5/rgv.8 ne sont pas livrés.</li>
+<li>E2E : aucun. <code>pnpm check</code> vert selon les notes beads. Chiffres non ré-exécutés par le documentaliste.</li>
+</ul></section>
+<section><h2>Décisions</h2><ul><li><a href="../../adr/0003-outillage-docker-scripts-node.md">ADR 0003</a> (proposé) : scripts Node sans dépendance, <code>docs:serve</code> en <code>node:http</code>, Dockerfiles non vérifiables avant rgv.5/rgv.8, override de dev par profils. Aucune déviation de la stack.</li></ul></section>
+<section><h2>Et ensuite</h2><ul>
+<li>numee-rgv.4 : packages/db, migrations (<code>db:migrate</code> câblé dans <code>deploy:local</code>).</li>
+<li>numee-rgv.10 : CI locale et Playwright.</li>
+<li>numee-c9g.2 : sauvegarde et restauration réelles.</li>
+<li>À câbler : rgv.5 (<code>/health</code>, build api), rgv.8 (build web, port du proxy nginx).</li>
+</ul></section>
+<nav id="n"></nav>
+<script type="module">
+import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});
+const s=[...document.querySelectorAll('section')];let i=0;
+const go=k=>{i=Math.max(0,Math.min(s.length-1,k));s.forEach((e,j)=>e.classList.toggle('on',j===i));n.textContent=`${i+1} / ${s.length} · ← →`};
+addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key))go(i+1);if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);if(e.key==='Home')go(0);if(e.key==='End')go(s.length-1)});go(0);
+</script></body></html>
