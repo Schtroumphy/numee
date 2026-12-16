@@ -147,5 +147,21 @@ flowchart LR
   Sig[SIGINT · SIGTERM · SIGHUP] -->|relais au groupe, nettoyage unique| E
   E -->|fin : arrêt + DROP| DB
 </pre>
+<h2>Domaine de charge (numee-k4g.1)</h2>
+<p>Module <code>packages/domain/src/load</code>, fonctions pures (ni <code>Date</code>, ni horloge, ni aléa, ni I/O), sorties en codes et non en libellés. Flux : entrées (éléments, seuil, jours ouvrés, jours off) → points (<code>points.ts</code>) → capacité (<code>capacity.ts</code>) → niveau en produits entiers (<code>level.ts</code>, <code>week.ts</code>) → chaînes de semaines rouges (<code>streak.ts</code>, suite triée exigée) → <code>proposeMove</code> (<code>move.ts</code>). <code>types.ts</code>, <code>errors.ts</code> et <code>dates.ts</code> sont les briques communes. Isolation : le bloc ESLint <code>tools/eslint/domain-isolation.mjs</code> interdit bibliothèques, builtins Node, globales d'environnement et imports relatifs sortant de <code>src</code>, grâce à la règle locale <code>no-escaping-relative-import</code> qui résout les chemins à toute profondeur. Consommateurs à venir : numee-k4g.7 et numee-k6b.6. Voir <a href="../adr/0010-domaine-charge.md">ADR 0010</a> et <a href="../increments/numee-k4g.1-score-charge/index.html">l'incrément</a>.</p>
+<pre class="mermaid">
+flowchart LR
+  In[éléments · seuil · jours ouvrés · jours off] --> Pts[points.ts]
+  Pts --> Wk[week.ts · score]
+  In --> Cap[capacity.ts]
+  Wk --> Lvl[level.ts · niveau]
+  Cap --> Lvl
+  Lvl --> Str[streak.ts · chaînes rouges]
+  Str --> Mv[move.ts · proposeMove]
+  Lvl --> Mv
+  Lint[ESLint domain-isolation + no-escaping-relative-import] -.garde.-> Pts
+  Lint -.garde.-> Mv
+  Mv -.à venir.-> Cons[k4g.7 jauge · k6b.6 mois]
+</pre>
 <script type="module">import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});</script>
 </body></html>
