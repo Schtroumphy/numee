@@ -20,6 +20,7 @@
 8. **Correctif Dockerfiles (numee-cin).** L'étape d'installation copie **tous** les `package.json` workspace (`apps/api`, `apps/web`, `packages/{db,domain,shared}`, `e2e`) avant `pnpm install --frozen-lockfile`, dans `api.Dockerfile` et `web.Dockerfile` (web : install seulement, build vérifié en rgv.8). Le commentaire « Non vérifié » de l'api est retiré après un `pnpm deploy:local` réussi. Le Dockerfile api garde `COPY packages` (donc `packages/db/drizzle/` pour `db:migrate`) et prépare corepack avant `USER node`.
 9. **/health.** 200 `{ status: 'ok', database: 'up' }` ou 503 `{ status: 'error', database: 'down' }` ; `SELECT 1` avec délai de 2 s ; message `pg` jamais renvoyé, journalisé en français. Public. Un `healthcheck` compose sur `api` est ajouté (`node -e fetch`, pas de curl dans l'image slim) pour que `up -d --wait` attende la santé réelle.
 10. **Arrêt propre** : SIGTERM/SIGINT -> `app.close()` puis `db.close()`.
+11. **Cycle de vie des réglages et bornes.** La ligne `user_settings` est créée à l'inscription par rgv.6 ; sans ligne, GET et PATCH renvoient 404. `DELETE /me/settings` est conservée pour le CA6 (404 après suppression) mais n'a pas d'usage produit. Les entrées sont bornées comme la table : `loadThreshold` 1 à 32767 (smallint), points 0 à 5 (PRD §5.1), `timezone` identifiant IANA de 64 caractères au plus (constantes dans `packages/shared`). `LOG_LEVEL` est validé dans `env.ts` et transmis à `buildApp`.
 
 ## Conséquences
 
