@@ -35,7 +35,7 @@ export interface ExternalLoadItem {
 export type LoadItem = PersonalLoadItem | ExternalLoadItem;
 
 export interface WeekCapacityInput {
-  /** Dates de la semaine (typiquement 7). Doublons dédupliqués ; ordre libre. */
+  /** Dates de la semaine (typiquement 7) : distinctes et dans une fenêtre de 7 jours (sinon 'invalid-week-days') ; ordre libre. */
   weekDays: readonly CalendarDate[];
   /** Jours off de l'utilisatrice. Tout jour absent de weekDays ou non ouvré est sans effet. */
   daysOff: readonly CalendarDate[];
@@ -74,7 +74,7 @@ export interface WeekLoad {
   /** Points des éléments perso par type (les 4 clés de LOAD_ITEM_TYPES toujours présentes, 0 par défaut). */
   byType: Record<LoadItemType, number>;
   capacity: WeekCapacity;
-  /** points / capacity.value non arrondi ; null si capacity.value === 0. Informatif : ne décide jamais du niveau. */
+  /** points / capacity.value non arrondi ; null si capacity.value === 0. Informatif : ne décide jamais du niveau (les couleurs se décident par `level`, jamais par `ratio`). */
   ratio: number | null;
   level: LoadLevel;
   /** Ordre : no-working-day | all-days-off d'abord, puis day-off (par date), puis zero-point-item. */

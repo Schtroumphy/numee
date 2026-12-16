@@ -22,8 +22,18 @@ export function analyzeWeekCapacity(input: WeekCapacityInput): WeekCapacityDetai
     }
   }
   const workingDates = new Set<CalendarDate>();
+  const seenDays = new Set<number>();
   for (const date of input.weekDays) {
+    const day = parseCalendarDate(date);
+    if (seenDays.has(day)) throw new LoadInputError('invalid-week-days', `doublon ${date}`);
+    seenDays.add(day);
     if (weekdays.has(isoWeekday(date))) workingDates.add(date);
+  }
+  if (seenDays.size > 0 && Math.max(...seenDays) - Math.min(...seenDays) > 6) {
+    throw new LoadInputError(
+      'invalid-week-days',
+      `fenêtre > 7 jours : ${input.weekDays.join(', ')}`,
+    );
   }
   const offDates = new Set<CalendarDate>();
   for (const date of input.daysOff) {
@@ -46,8 +56,11 @@ export function analyzeWeekCapacity(input: WeekCapacityInput): WeekCapacityDetai
 /**
  * Capacité d'une semaine = seuil × (jours ouvrés non off ÷ jours ouvrés), non arrondie.
  * workingDays 0 ou availableDays 0 -> value 0 (pas de division par zéro).
+ * `weekDays` : dates distinctes tenant dans une fenêtre de 7 jours (sinon 'invalid-week-days').
+ * `value` est informatif (jauge, ratio) : les consommateurs décident les couleurs par `level` (levelFor), JAMAIS par `ratio`
+ * ni par `value` (flottants, arrondis aux bornes 70 % / 100 %).
  * Exemples (seuil 12) : 5 ouvrés/0 off -> 12 ; 5/1 off -> 9,6 ; 3 ouvrés/1 off -> 8 ; 5/5 off -> 0.
- * @throws LoadInputError 'invalid-threshold' | 'invalid-date' | 'invalid-weekday'
+ * @throws LoadInputError 'invalid-threshold' | 'invalid-date' | 'invalid-weekday' | 'invalid-week-days'
  */
 export function computeWeekCapacity(input: WeekCapacityInput): WeekCapacity {
   return analyzeWeekCapacity(input).capacity;

@@ -94,9 +94,9 @@ describe('computeWeekCapacity (CA3)', () => {
     expect(capacity.value).toBe(12);
   });
 
-  it('déduplique weekDays et daysOff', () => {
+  it('déduplique daysOff (les doublons de weekDays sont rejetés)', () => {
     const capacity = computeWeekCapacity({
-      weekDays: [...WEEK, ...WEEK],
+      weekDays: WEEK,
       daysOff: ['2026-12-16', '2026-12-16'],
       threshold: 12,
     });
@@ -205,4 +205,30 @@ describe('computeWeekCapacity (CA3)', () => {
       ).toBe('invalid-weekday');
     },
   );
+});
+
+describe('computeWeekCapacity : weekDays (fenêtre de 7 jours, dates distinctes)', () => {
+  it('rejette une date en doublon avec invalid-week-days', () => {
+    expect(
+      codeOf(() =>
+        computeWeekCapacity({ weekDays: [...WEEK, '2026-12-14'], daysOff: [], threshold: 12 }),
+      ),
+    ).toBe('invalid-week-days');
+  });
+
+  it('rejette des dates étalées sur plus de 7 jours avec invalid-week-days', () => {
+    expect(
+      codeOf(() =>
+        computeWeekCapacity({ weekDays: ['2026-12-14', '2026-12-21'], daysOff: [], threshold: 12 }),
+      ),
+    ).toBe('invalid-week-days');
+  });
+
+  it('accepte 7 jours consécutifs, dans le désordre, et une liste vide', () => {
+    expect(
+      computeWeekCapacity({ weekDays: [...WEEK].reverse(), daysOff: [], threshold: 12 })
+        .workingDays,
+    ).toBe(5);
+    expect(computeWeekCapacity({ weekDays: [], daysOff: [], threshold: 12 }).workingDays).toBe(0);
+  });
 });
