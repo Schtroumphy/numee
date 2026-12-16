@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, parseHex } from './contrast';
+import { contrastRatio, hueDegrees, hueDistance } from './contrast';
 
 const tokensCss = readFileSync(fileURLToPath(new URL('./tokens.css', import.meta.url)), 'utf8');
 
@@ -9,26 +9,6 @@ function token(name: string): string {
   const match = new RegExp(`--color-${name}\\s*:\\s*(#[0-9a-fA-F]{3,8})\\s*;`).exec(tokensCss);
   if (!match?.[1]) throw new Error(`Token --color-${name} introuvable dans tokens.css`);
   return match[1];
-}
-
-/** Teinte HSL en degrés [0, 360[. */
-function hue(hex: string): number {
-  const { r, g, b } = parseHex(hex);
-  const [R, G, B] = [r / 255, g / 255, b / 255] as const;
-  const max = Math.max(R, G, B);
-  const min = Math.min(R, G, B);
-  const d = max - min;
-  if (d === 0) return 0;
-  let h: number;
-  if (max === R) h = ((G - B) / d) % 6;
-  else if (max === G) h = (B - R) / d + 2;
-  else h = (R - G) / d + 4;
-  return (h * 60 + 360) % 360;
-}
-
-function hueDistance(a: string, b: string): number {
-  const diff = Math.abs(hue(a) - hue(b));
-  return Math.min(diff, 360 - diff);
 }
 
 describe('CA8 · token d’erreur dédié, distinct des tokens de charge', () => {
@@ -70,9 +50,9 @@ describe('CA8 · token d’erreur dédié, distinct des tokens de charge', () =>
   });
 
   it('le calcul de teinte est fiable (rouge ~0°, vert ~120°, bleu ~240°)', () => {
-    expect(hue('#ff0000')).toBeCloseTo(0, 0);
-    expect(hue('#00ff00')).toBeCloseTo(120, 0);
-    expect(hue('#0000ff')).toBeCloseTo(240, 0);
+    expect(hueDegrees('#ff0000')).toBeCloseTo(0, 0);
+    expect(hueDegrees('#00ff00')).toBeCloseTo(120, 0);
+    expect(hueDegrees('#0000ff')).toBeCloseTo(240, 0);
     expect(hueDistance('#ff0000', '#ff0010')).toBeLessThan(10);
   });
 });
