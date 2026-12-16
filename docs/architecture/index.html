@@ -14,5 +14,16 @@ flowchart LR
   Db --> PG[(PostgreSQL 16)]
   Api -->|iCal lecture seule| Ext[Calendriers externes]
 </pre>
+<h2>Outillage qualité (numee-rgv.2)</h2>
+<p>Espaces pnpm <code>apps/*</code>, <code>packages/*</code>, <code>e2e</code>, tous étendant <code>tsconfig.base.json</code> (TypeScript ~6.0.3). Contrôles Husky à chaque commit.</p>
+<pre class="mermaid">
+flowchart LR
+  Commit[git commit] --> Pre[pre-commit : lint-staged]
+  Pre --> Lint[ESLint + Prettier sur fichiers indexés]
+  Commit --> Msg[commit-msg : commitlint]
+  Msg --> Plugin[plugin gitmoji, messages FR]
+  WS[pnpm-workspace] --> Esp[6 espaces @numee/*]
+  Base[tsconfig.base strict] --> Esp
+</pre>
 <script type="module">import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});</script>
 </body></html>
