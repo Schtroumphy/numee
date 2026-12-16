@@ -404,3 +404,28 @@ describe('longueurs en points de code Unicode (comme char_length SQL)', () => {
     expect(createLifeDomainSchema.safeParse({ name: '  ' }).success).toBe(false);
   });
 });
+
+describe('caractère nul (U+0000)', () => {
+  it.each([
+    ['nom', () => createLifeDomainSchema.safeParse({ name: 'a\0b' }), 'Le nom du domaine'],
+    ['emoji', () => createLifeDomainSchema.safeParse({ name: 'A', emoji: '\0' }), "L'emoji"],
+    [
+      'titre',
+      () => createAnnualGoalSchema.safeParse({ year: 2026, domainId: DOMAIN_ID, title: 'a\0b' }),
+      "Le titre de l'objectif",
+    ],
+    [
+      'description',
+      () =>
+        createAnnualGoalSchema.safeParse({
+          year: 2026,
+          domainId: DOMAIN_ID,
+          title: 'T',
+          description: 'a\0b',
+        }),
+      'La description',
+    ],
+  ])('%s refusé avec un message en français', (_label, parse, subject) => {
+    expect(messages(parse())).toContain(`${subject} ne peut pas contenir de caractère nul.`);
+  });
+});

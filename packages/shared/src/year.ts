@@ -20,18 +20,23 @@ export const GOAL_STATUS_VALUES = ['active', 'archived'] as const;
  */
 const codePoints = (value: string): number => [...value].length;
 
+/** Refus du caractère NUL (U+0000) : Postgres ne sait pas le stocker dans un `text`. */
+const hasNoNul = (value: string): boolean => !value.includes('\0');
+const nulMessage = (label: string): string => `${label} ne peut pas contenir de caractère nul.`;
+
+const yearMessage = `L'année doit être comprise entre ${GOAL_YEAR_MIN} et ${GOAL_YEAR_MAX}.`;
+const progressMessage = `La progression doit être un entier entre ${GOAL_PROGRESS_MIN} et ${GOAL_PROGRESS_MAX}.`;
+
 /**
  * `trim()` de Zod retire tout espace Unicode (NBSP, U+2028…) alors que le CHECK SQL ne `btrim`
  * que ` \t\r\n` : Zod est donc plus strict que la base (une valeur faite de NBSP est refusée ici,
  * acceptée en SQL). Écart accepté, la base reste le filet de sécurité (ADR 0011 §6).
  */
-const yearMessage = `L'année doit être comprise entre ${GOAL_YEAR_MIN} et ${GOAL_YEAR_MAX}.`;
-const progressMessage = `La progression doit être un entier entre ${GOAL_PROGRESS_MIN} et ${GOAL_PROGRESS_MAX}.`;
-
 const domainName = z
   .string()
   .trim()
   .min(1, 'Le nom du domaine est obligatoire.')
+  .refine(hasNoNul, nulMessage('Le nom du domaine'))
   .refine(
     (value) => codePoints(value) <= LIFE_DOMAIN_NAME_MAX,
     `Le nom du domaine est trop long (${LIFE_DOMAIN_NAME_MAX} caractères maximum).`,
@@ -41,6 +46,7 @@ const domainName = z
 const emoji = z
   .string()
   .trim()
+  .refine(hasNoNul, nulMessage("L'emoji"))
   .refine((value) => codePoints(value) <= LIFE_DOMAIN_EMOJI_MAX, "L'emoji est trop long.")
   .transform((value) => (value === '' ? null : value))
   .nullable();
@@ -57,6 +63,7 @@ const title = z
   .string({ error: "Le titre de l'objectif est obligatoire." })
   .trim()
   .min(1, "Le titre de l'objectif est obligatoire.")
+  .refine(hasNoNul, nulMessage("Le titre de l'objectif"))
   .refine(
     (value) => codePoints(value) <= GOAL_TITLE_MAX,
     `Le titre est trop long (${GOAL_TITLE_MAX} caractères maximum).`,
@@ -65,6 +72,7 @@ const title = z
 const description = z
   .string()
   .trim()
+  .refine(hasNoNul, nulMessage('La description'))
   .refine(
     (value) => codePoints(value) <= GOAL_DESCRIPTION_MAX,
     `La description est trop longue (${GOAL_DESCRIPTION_MAX} caractères maximum).`,
