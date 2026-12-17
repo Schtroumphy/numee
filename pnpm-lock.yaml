@@ -276,6 +276,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@numee/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@numee/shared':
         specifier: workspace:*
         version: link:../../packages/shared

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 
 type Variant = 'primary' | 'secondary';
 
@@ -9,7 +9,7 @@ const VARIANTS: Record<Variant, string> = {
   secondary: 'border border-border bg-surface text-ink hover:bg-accent-soft',
 };
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends ComponentPropsWithRef<'button'> {
   readonly variant?: Variant;
   /** Envoi en cours : bouton désactivé et `aria-busy` (empêche les doubles envois). */
   readonly busy?: boolean;
