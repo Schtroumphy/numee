@@ -72,9 +72,9 @@ export function GoalImageDropzone({ goal, emoji, visual, children }: GoalImageDr
       }}
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
-      className={`flex flex-col gap-2 rounded-control ${
-        compact ? 'border-2 border-transparent' : 'border-2 border-dashed p-2'
-      } ${over ? 'border-accent bg-accent-soft' : compact ? '' : 'border-border'}`}
+      className={`flex flex-col gap-2 rounded-control border-2 ${compact ? '' : 'border-dashed p-2'} ${
+        over ? 'border-accent bg-accent-soft' : compact ? 'border-transparent' : 'border-border'
+      }`}
     >
       {compact ? (
         visual
