@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent } from 'react';
+import { useRef, useState, type DragEvent, type ReactNode } from 'react';
 import type { AnnualGoalOutput } from '@numee/shared';
 import { useRemoveGoalImage, useSetGoalImage } from '../../api/annual-goals';
 import { apiUrl } from '../../api/client';
@@ -12,13 +12,18 @@ interface GoalImageDropzoneProps {
   readonly goal: AnnualGoalOutput;
   /** Emoji du domaine, affiché tant qu'il n'y a pas d'image. */
   readonly emoji: string | null;
+  /** Visuel fourni par l'appelant (remplace image/emoji intégrés) : variante compacte des tuiles. */
+  readonly visual?: ReactNode;
+  /** Contenu inséré entre le visuel et les boutons d'image. */
+  readonly children?: ReactNode;
 }
 
 /**
  * Image d'un objectif : zone de dépôt (raccourci souris) ET boutons natifs (chemin clavier de référence).
  * Contrôle local avant envoi (mêmes règles que le serveur), annonces vocales, erreurs `role="alert"`.
  */
-export function GoalImageDropzone({ goal, emoji }: GoalImageDropzoneProps) {
+export function GoalImageDropzone({ goal, emoji, visual, children }: GoalImageDropzoneProps) {
+  const compact = visual !== undefined;
   const setImage = useSetGoalImage();
   const removeImage = useRemoveGoalImage();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -67,11 +72,13 @@ export function GoalImageDropzone({ goal, emoji }: GoalImageDropzoneProps) {
       }}
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
-      className={`flex flex-col gap-2 rounded-control border-2 border-dashed p-2 ${
-        over ? 'border-accent bg-accent-soft' : 'border-border'
+      className={`flex flex-col gap-2 rounded-control border-2 ${compact ? '' : 'border-dashed p-2'} ${
+        over ? 'border-accent bg-accent-soft' : compact ? 'border-transparent' : 'border-border'
       }`}
     >
-      {goal.imageUrl ? (
+      {compact ? (
+        visual
+      ) : goal.imageUrl ? (
         <img
           src={apiUrl(goal.imageUrl)}
           alt={goal.title}
@@ -82,6 +89,7 @@ export function GoalImageDropzone({ goal, emoji }: GoalImageDropzoneProps) {
           {emoji ?? t('goals.fallbackEmoji')}
         </span>
       )}
+      {children}
       <input
         ref={inputRef}
         type="file"
@@ -93,7 +101,7 @@ export function GoalImageDropzone({ goal, emoji }: GoalImageDropzoneProps) {
           void send(file);
         }}
       />
-      <div className="flex flex-wrap gap-2">
+      <div className={`flex flex-wrap gap-2 ${compact ? 'relative z-10' : ''}`.trim()}>
         {goal.imageUrl ? (
           <>
             <Button

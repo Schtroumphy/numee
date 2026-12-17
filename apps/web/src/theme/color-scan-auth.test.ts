@@ -66,6 +66,8 @@ describe('CA8 · UI d’authentification : rouge/ambre/vert réservés à la cha
   });
 });
 
+const VIEW_PREFERENCE = 'lib/view-preference.ts';
+
 describe('Décision 10 · aucune donnée d’authentification dans le stockage du navigateur', () => {
   const files = walk(src).filter(isCode);
   it('le scan couvre des fichiers', () => {
@@ -75,10 +77,19 @@ describe('Décision 10 · aucune donnée d’authentification dans le stockage d
     'aucune utilisation de %s',
     (pattern) => {
       for (const f of files) {
+        // Exception unique et étroite (ADR 0013) : localStorage dans le module de préférence de vue.
+        if (pattern.source === 'localStorage' && relative(src, f) === VIEW_PREFERENCE) continue;
         expect(readFileSync(f, 'utf8'), relative(src, f)).not.toMatch(pattern);
       }
     },
   );
+  it('ADR 0013 : view-preference utilise la clé préfixée et aucun autre stockage', () => {
+    const source = readFileSync(join(src, VIEW_PREFERENCE), 'utf8');
+    expect(source).toContain("'numee.goals.view.'");
+    for (const pattern of [/sessionStorage/, /document\.cookie/, /indexedDB/]) {
+      expect(source).not.toMatch(pattern);
+    }
+  });
 });
 
 describe('Anti redirection ouverte : jamais de window.location ni de href sur la cible de retour', () => {

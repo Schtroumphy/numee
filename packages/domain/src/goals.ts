@@ -48,3 +48,30 @@ export function checkGoalImage(bytes: Uint8Array, byteLength: number = bytes.len
 export function canModifyGoal(status: GoalStatus): boolean {
   return status === 'active';
 }
+
+export interface GoalGrouping<G, D> {
+  /** Domaines ayant au moins un objectif, dans l'ordre des domaines. */
+  readonly groups: { readonly domain: D; readonly goals: G[] }[];
+  /** Objectifs dont le domaine est inconnu (cache en retard) : jamais perdus. */
+  readonly orphans: G[];
+}
+
+/**
+ * Regroupe les objectifs par domaine : groupes triés par `position` du domaine, objectifs triés par
+ * `createdAt` croissant (tri stable), domaines sans objectif absents. N'altère pas ses arguments.
+ */
+export function groupGoalsByDomain<
+  G extends { domainId: string; createdAt: string },
+  D extends { id: string; position: number },
+>(goals: readonly G[], domains: readonly D[]): GoalGrouping<G, D> {
+  const byCreation = (a: G, b: G): number =>
+    a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0;
+  const sortedGoals = [...goals].sort(byCreation);
+  const known = new Set(domains.map((domain) => domain.id));
+  const groups = [...domains]
+    .sort((a, b) => a.position - b.position)
+    .map((domain) => ({ domain, goals: sortedGoals.filter((g) => g.domainId === domain.id) }))
+    .filter((group) => group.goals.length > 0);
+  const orphans = sortedGoals.filter((g) => !known.has(g.domainId));
+  return { groups, orphans };
+}

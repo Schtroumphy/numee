@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>numee-xt2.4 — Vision board et liste des objectifs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:18px/1.5 system-ui;background:#faf6ee;color:#4a443d}
+section{display:none;min-height:100vh;box-sizing:border-box;padding:3rem 4rem}
+section.on{display:block}h1,h2{color:#5f7f5a}.card{background:#fff;border-radius:12px;padding:1rem 1.5rem}
+nav{position:fixed;bottom:1rem;right:1.5rem;font-size:.85rem;color:#8a8278}
+</style></head><body>
+<section class="on"><h1>numee-xt2.4 · Vision board et liste des objectifs</h1><p>2026-12-17 · branche <code>feature/numee-xt2.4-vision-board</code> · <a href="../../specs/numee-xt2.4.md">spec</a> · Epic 1 · Année (US-A1)</p></section>
+<section><h2>Le besoin</h2><p><strong>US-A1</strong> : je vois mes objectifs de l'année en tuiles (emoji du domaine en grand, titre, barre de progression vert sauge) et je peux basculer vers une liste.</p><ul>
+<li>CA1 : vision board par défaut ; archivés et autres années exclus.</li>
+<li>CA2 : l'image remplace l'emoji, l'emoji revient si elle est retirée.</li>
+<li>CA3 : tuiles groupées par domaine, dans l'ordre des domaines ; pas de groupe vide.</li>
+<li>CA4 : toggle « Vision board » / « Liste », choix conservé après rechargement.</li>
+<li>CA5 : actions de xt2.3 disponibles dans les deux vues, sans changer de mode.</li>
+<li>CA6 : barre toujours vert sauge, valeur numérique lisible.</li>
+<li>CA7-CA8 : isolation entre utilisatrices ; clavier, lecteur d'écran et AA.</li></ul></section>
+<section><h2>Ce qui a changé</h2><div class="card"><p><strong>Avant</strong> : les objectifs actifs étaient affichés en tuiles minimales (<code>GoalTile</code>, xt2.3).</p>
+<p><strong>Après</strong> : un <code>ViewToggle</code> à deux boutons (<code>aria-pressed</code>) choisit entre <code>GoalBoard</code> (sections par domaine, grille de <code>GoalCard</code> : visuel, titre tronqué à 2 lignes avec info-bulle, barre de progression) et <code>GoalList</code> (lignes <code>GoalRow</code> : vignette, titre, domaine, progression). Visuel commun <code>GoalVisual</code> : image, ou emoji du domaine si pas d'image ou si elle ne charge pas. Nouveau composant réutilisable <code>ProgressBar</code> (<code>role="progressbar"</code>, <code>aria-valuenow</code> borné, <code>aria-valuetext</code>). Édition et archivage s'affichent à la place de la tuile ou de la ligne, dans la vue courante. Les objectifs dont le domaine est inconnu (cache en retard) vont dans un groupe « Autres objectifs ». <code>GoalTile</code> reste utilisé pour les archives.</p>
+<p>Aucune capture d'écran n'est jointe à cet incrément.</p></div></section>
+<section><h2>Architecture</h2><p>Web uniquement, plus une fonction pure de domaine. Aucune route, migration ni schéma Zod.</p><pre class="mermaid">flowchart LR
+  GS[GoalsSection] --> VT[ViewToggle]
+  GS --> VP[lib/view-preference.ts · localStorage]
+  GS --> Q[api/annual-goals + life-domains · TanStack Query]
+  GS --> Dom[packages/domain · groupGoalsByDomain]
+  GS --> GB[GoalBoard · GoalCard]
+  GS --> GL[GoalList · GoalRow]
+  GB --> GV[GoalVisual]
+  GL --> GV
+  GB --> PB[ProgressBar]
+  GL --> PB
+  Q -->|/api| API[API existante, inchangée]</pre></section>
+<section><h2>Flux</h2><pre class="mermaid">sequenceDiagram
+  participant U as Utilisatrice
+  participant G as GoalsSection
+  participant P as view-preference
+  participant D as Domain
+  participant Q as TanStack Query
+  G->>P: readGoalsView(userId)
+  P-->>G: board (repli si absent ou invalide)
+  G->>Q: objectifs de l'année + domaines
+  Q-->>G: données
+  G->>D: groupGoalsByDomain(objectifs, domaines)
+  D-->>G: groupes triés + orphelins
+  G-->>U: vision board
+  U->>G: clic sur « Liste »
+  G->>P: writeGoalsView(userId, list)
+  G-->>U: mêmes objectifs en lignes</pre></section>
+<section><h2>Données</h2><p>Aucun changement de schéma. Seule donnée nouvelle : une préférence locale à l'appareil, hors base.</p><pre class="mermaid">erDiagram
+  localStorage {
+    string key "numee.goals.view.userId"
+    string value "board ou list" }</pre></section>
+<section><h2>⚠️ Points critiques</h2><ul>
+<li>Le scan d'ADR 0008 interdisait tout <code>localStorage</code> dans <code>apps/web/src</code> : il est assoupli pour un seul fichier (<code>view-preference.ts</code>), avec un test sur la clé préfixée et la valeur énumérée. <code>sessionStorage</code>, cookies et <code>indexedDB</code> restent interdits.</li>
+<li>La préférence est par appareil et par utilisatrice (clé avec <code>userId</code>) ; la déconnexion ne l'efface pas.</li>
+<li>« Une tuile par domaine » du PRD est lu comme une tuile par objectif, groupée par domaine (un domaine peut avoir plusieurs objectifs).</li>
+<li>Le regroupement et le tri (ordre des domaines, puis création) sont dans <code>groupGoalsByDomain</code>, sans dépendre de l'ordre de l'API ; les objectifs au domaine inconnu ne sont jamais perdus.</li>
+<li>La barre reste vert sauge à toute valeur (rouge, ambre, vert réservés à la charge) ; <code>aria-valuenow</code> borné à 0-100.</li>
+<li>Correctifs d'auto-revue : retenir l'affichage des objectifs tant que les domaines chargent, ligne en <code>flex-wrap</code> (zoom 200 %), édition pleine largeur.</li>
+<li>Restes de l'auto-revue : garde TOCTOU de l'API déjà suivie en numee-5du ; commentaire <code>trustedProxies</code> dans <code>app.ts</code>.</li>
+<li>Décisions par défaut à confirmer (label <code>a-confirmer</code>) : vue par défaut vision board, barre toujours vert sauge, préférence en localStorage. La maquette Année n'était pas lisible depuis le dépôt (plan, §1).</li></ul></section>
+<section><h2>Tests</h2><ul>
+<li>Unitaires : domain 360, shared 139, db 18, api 178, web 572.</li>
+<li>Intégration : 306.</li>
+<li>E2E : 22 (parcours vision board / liste / rechargement, contrôles d'accessibilité).</li>
+<li>Lint et typecheck OK. Chiffres communiqués par l'orchestrateur ; la note beads de l'étape 6 indiquait web 570 avant les derniers correctifs.</li></ul></section>
+<section><h2>Décisions</h2><ul>
+<li><a href="../../adr/0013-preference-vue-objectifs-localstorage.md">ADR 0013</a> (statut proposé) : préférence de vue en <code>localStorage</code>, clé <code>numee.goals.view.&lt;userId&gt;</code>, confinée à un module ; alternative serveur écartée (migration et route pour un réglage cosmétique).</li>
+<li>Assouplit de façon étroite la décision 10 de l'ADR 0008 (scan d'authentification).</li></ul></section>
+<section><h2>Et ensuite</h2><ul>
+<li>numee-xt2.5 : bilans, schéma reviews et highlights (même epic, ouvert).</li>
+<li>numee-xt2.6 : bilan de l'année et passage à l'année suivante (US-A4).</li>
+<li><code>ProgressBar</code> est réutilisable pour les écrans mois et semaines.</li></ul></section>
+<nav id="n"></nav>
+<script type="module">
+import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});
+const s=[...document.querySelectorAll('section')];let i=0;
+const go=k=>{i=Math.max(0,Math.min(s.length-1,k));s.forEach((e,j)=>e.classList.toggle('on',j===i));n.textContent=`${i+1} / ${s.length} · ← →`};
+addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key))go(i+1);if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);if(e.key==='Home')go(0);if(e.key==='End')go(s.length-1)});go(0);
+</script></body></html>
