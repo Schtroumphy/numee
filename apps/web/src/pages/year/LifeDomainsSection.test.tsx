@@ -136,6 +136,7 @@ function open(initial: Domain[], opts?: Parameters<typeof fakeServer>[1]) {
 describe('CA2 · liste des domaines', () => {
   it('affiche les domaines dans l’ordre avec emoji et nom', async () => {
     open(SIX());
+    await screen.findByText('Santé');
     const items = await screen.findAllByRole('listitem');
     const text = items.map((i) => i.textContent ?? '').join('|');
     expect(text.indexOf('Santé')).toBeLessThan(text.indexOf('Voyages'));
