@@ -7,7 +7,7 @@ import {
 } from '../../api/life-domains';
 import { Button } from '../../components/ui/Button';
 import { FormError } from '../../components/ui/FormError';
-import { t } from '../../i18n';
+import { format, t } from '../../i18n';
 
 interface DeleteDomainDialogProps {
   readonly domain: LifeDomainOutput;
@@ -54,7 +54,10 @@ export function DeleteDomainDialog({
       const first = items[0];
       const last = items[items.length - 1];
       if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) {
+      if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -62,8 +65,8 @@ export function DeleteDomainDialog({
         first.focus();
       }
     };
-    dialog.addEventListener('keydown', onKeyDown);
-    return () => dialog.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
   const confirm = () => {
@@ -74,12 +77,26 @@ export function DeleteDomainDialog({
         onSuccess: onDeleted,
         onError: (error) => {
           setMessage(error.message);
+          // Domaine déjà supprimé ailleurs : rien à confirmer, on referme.
+          if (error.status === 404) onDeleted();
           if (error.code === DOMAIN_IN_USE_CODE) setNeedsTarget(true);
           if (error.code === LAST_DOMAIN_WITH_GOALS_CODE) setBlocked(true);
         },
       },
     );
   };
+
+  // Le bouton désactivé pendant l'envoi fait perdre le focus : on le ramène sur « Annuler » à la fin.
+  const wasPending = useRef(false);
+  useEffect(() => {
+    if (wasPending.current && !remove.isPending) {
+      const dialog = dialogRef.current;
+      if (dialog && !dialog.contains(document.activeElement)) {
+        dialog.querySelector<HTMLElement>('button[data-cancel]')?.focus();
+      }
+    }
+    wasPending.current = remove.isPending;
+  }, [remove.isPending]);
 
   const confirmDisabled = blocked || (needsTarget && target === '');
 
@@ -92,7 +109,7 @@ export function DeleteDomainDialog({
       className="flex flex-col gap-3 rounded-card border-2 border-border bg-surface p-4"
     >
       <h3 id={titleId} className="font-semibold text-ink">
-        {t('lifeDomains.delete.title').replace('{name}', domain.name)}
+        {format('lifeDomains.delete.title', { name: domain.name })}
       </h3>
       <p className="text-ink-muted">{t('lifeDomains.delete.description')}</p>
       {message ? <FormError message={message} /> : null}
