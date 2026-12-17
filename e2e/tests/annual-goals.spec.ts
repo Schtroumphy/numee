@@ -27,19 +27,19 @@ test.describe('Objectifs annuels (xt2.3)', () => {
     await page.goto('/annee');
     await page.getByRole('button', { name: /Nouvel objectif/i }).click();
     await page.getByLabel(/^titre/i).fill('Courir un semi-marathon');
-    await page.getByLabel(/^domaine/i).selectOption({ label: 'Santé' });
-    await page.getByRole('button', { name: /^(créer|enregistrer|ajouter)/i }).click();
-    await expect(page.getByText('Courir un semi-marathon')).toBeVisible();
+    await page.getByLabel(/^domaine/i).selectOption({ label: '🌿 Santé' });
+    await page.getByRole('button', { name: /^(créer l'objectif|enregistrer)/i }).click();
+    await expect(page.getByRole('heading', { name: 'Courir un semi-marathon' })).toBeVisible();
     await page.reload();
-    await expect(page.getByText('Courir un semi-marathon')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Courir un semi-marathon' })).toBeVisible();
   });
 
   test('CA2 : un titre vide est refusé avec le message de la spec', async ({ page }) => {
     await signUpViaUi(page, uniqueEmail(), PASSWORD);
     await page.goto('/annee');
     await page.getByRole('button', { name: /Nouvel objectif/i }).click();
-    await page.getByLabel(/^domaine/i).selectOption({ label: 'Santé' });
-    await page.getByRole('button', { name: /^(créer|enregistrer|ajouter)/i }).click();
+    await page.getByLabel(/^domaine/i).selectOption({ label: '🌿 Santé' });
+    await page.getByRole('button', { name: /^(créer l'objectif|enregistrer)/i }).click();
     await expect(page.getByText("Le titre de l'objectif est obligatoire.")).toBeVisible();
   });
 
@@ -48,8 +48,8 @@ test.describe('Objectifs annuels (xt2.3)', () => {
     await page.goto('/annee');
     await page.getByRole('button', { name: /Nouvel objectif/i }).click();
     await page.getByLabel(/^titre/i).fill('Épargne');
-    await page.getByLabel(/^domaine/i).selectOption({ label: 'Finances' });
-    await page.getByRole('button', { name: /^(créer|enregistrer|ajouter)/i }).click();
+    await page.getByLabel(/^domaine/i).selectOption({ label: '💰 Finances' });
+    await page.getByRole('button', { name: /^(créer l'objectif|enregistrer)/i }).click();
     await page.getByRole('button', { name: /Modifier Épargne/i }).click();
     await page.getByRole('spinbutton', { name: /^progression/i }).fill('65');
     await page.getByRole('button', { name: /^enregistrer/i }).click();
@@ -64,9 +64,9 @@ test.describe('Objectifs annuels (xt2.3)', () => {
     await page.goto('/annee');
     await page.getByRole('button', { name: /Nouvel objectif/i }).click();
     await page.getByLabel(/^titre/i).fill('Voyage au Japon');
-    await page.getByLabel(/^domaine/i).selectOption({ label: 'Voyages' });
-    await page.getByRole('button', { name: /^(créer|enregistrer|ajouter)/i }).click();
-    await expect(page.getByText('Voyage au Japon')).toBeVisible();
+    await page.getByLabel(/^domaine/i).selectOption({ label: '✈️ Voyages' });
+    await page.getByRole('button', { name: /^(créer l'objectif|enregistrer)/i }).click();
+    await expect(page.getByRole('heading', { name: 'Voyage au Japon' })).toBeVisible();
 
     await page.locator('input[type="file"]').setInputFiles(tempFile('faux.png', '<svg></svg>'));
     await expect(
@@ -80,7 +80,9 @@ test.describe('Objectifs annuels (xt2.3)', () => {
 
     await page.getByRole('button', { name: /Retirer l.image de Voyage au Japon/i }).click();
     await expect(page.getByRole('img')).toHaveCount(0);
-    await expect(page.getByText('✈️')).toBeVisible();
+    await expect(
+      page.getByRole('listitem').filter({ hasText: 'Voyage au Japon' }).getByText('✈️'),
+    ).toBeVisible();
   });
 
   test('CA6 : archiver, retrouver dans les archives, désarchiver', async ({ page }) => {
@@ -88,8 +90,8 @@ test.describe('Objectifs annuels (xt2.3)', () => {
     await page.goto('/annee');
     await page.getByRole('button', { name: /Nouvel objectif/i }).click();
     await page.getByLabel(/^titre/i).fill('À archiver');
-    await page.getByLabel(/^domaine/i).selectOption({ label: 'Maison' });
-    await page.getByRole('button', { name: /^(créer|enregistrer|ajouter)/i }).click();
+    await page.getByLabel(/^domaine/i).selectOption({ label: '🏡 Maison' });
+    await page.getByRole('button', { name: /^(créer l'objectif|enregistrer)/i }).click();
 
     await page.getByRole('button', { name: /Archiver À archiver/i }).click();
     await expect(page.getByRole('alertdialog')).toContainText(
@@ -102,7 +104,7 @@ test.describe('Objectifs annuels (xt2.3)', () => {
     await expect(page.getByText('Aucun objectif pour cette année')).toBeVisible();
 
     await page.getByRole('button', { name: /Archivés/i }).click();
-    await expect(page.getByText('À archiver')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'À archiver' })).toBeVisible();
     await page.getByRole('button', { name: /Désarchiver À archiver/i }).click();
     await expect(page.getByRole('button', { name: /Modifier À archiver/i })).toBeVisible();
   });
@@ -116,14 +118,14 @@ test.describe('Objectifs annuels (xt2.3)', () => {
     await pageA.goto('/annee');
     await pageA.getByRole('button', { name: /Nouvel objectif/i }).click();
     await pageA.getByLabel(/^titre/i).fill('Objectif privé de A');
-    await pageA.getByLabel(/^domaine/i).selectOption({ label: 'Santé' });
-    await pageA.getByRole('button', { name: /^(créer|enregistrer|ajouter)/i }).click();
-    await expect(pageA.getByText('Objectif privé de A')).toBeVisible();
+    await pageA.getByLabel(/^domaine/i).selectOption({ label: '🌿 Santé' });
+    await pageA.getByRole('button', { name: /^(créer l'objectif|enregistrer)/i }).click();
+    await expect(pageA.getByRole('heading', { name: 'Objectif privé de A' })).toBeVisible();
 
     await signUpViaUi(pageB, uniqueEmail(), PASSWORD);
     await pageB.goto('/annee');
     await expect(pageB.getByText('Aucun objectif pour cette année')).toBeVisible();
-    await expect(pageB.getByText('Objectif privé de A')).toHaveCount(0);
+    await expect(pageB.getByRole('heading', { name: 'Objectif privé de A' })).toHaveCount(0);
     await a.close();
     await b.close();
   });
