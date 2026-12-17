@@ -25,6 +25,9 @@ describe('surface publique de @numee/domain', () => {
         'findRedChainAlerts',
         'itemPoints',
         'levelFor',
+        'moveId',
+        'moveToIndex',
+        'planDomainDeletion',
         'proposeMove',
         // year
         'DEFAULT_LIFE_DOMAINS',

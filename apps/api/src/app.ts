@@ -6,6 +6,7 @@ import { registerErrorHandling } from './errors.js';
 import type { Auth } from './auth/auth.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerHealthRoute } from './routes/health.js';
+import { registerLifeDomainsRoutes } from './routes/life-domains.js';
 import { registerMeSettingsRoutes } from './routes/me-settings.js';
 import { createRequireUser, noSession, type SessionResolver } from './session.js';
 import { serializerCompiler, validatorCompiler } from './zod.js';
@@ -46,7 +47,9 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   registerErrorHandling(app);
 
   registerHealthRoute(app, () => db.execute(sql`select 1`));
-  registerMeSettingsRoutes(app, createRequireUser(resolveSession, db));
+  const requireUser = createRequireUser(resolveSession, db);
+  registerMeSettingsRoutes(app, requireUser);
+  registerLifeDomainsRoutes(app, requireUser);
   if (auth)
     registerAuthRoutes(
       app,

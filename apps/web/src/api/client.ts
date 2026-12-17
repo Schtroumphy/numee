@@ -110,3 +110,35 @@ export function apiPost<T>(path: string, body: unknown, schema: ResponseSchema<T
     schema,
   );
 }
+
+function sendJson<T>(
+  method: 'PUT' | 'PATCH',
+  path: string,
+  body: unknown,
+  schema: ResponseSchema<T>,
+): Promise<T> {
+  return request(
+    path,
+    { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
+    schema,
+  );
+}
+
+/** PUT JSON relatif à `/api`, réponse validée par `schema`. */
+export function apiPut<T>(path: string, body: unknown, schema: ResponseSchema<T>): Promise<T> {
+  return sendJson('PUT', path, body, schema);
+}
+
+/** PATCH JSON relatif à `/api`, réponse validée par `schema`. */
+export function apiPatch<T>(path: string, body: unknown, schema: ResponseSchema<T>): Promise<T> {
+  return sendJson('PATCH', path, body, schema);
+}
+
+const noContent: ResponseSchema<void> = {
+  safeParse: () => ({ success: true, data: undefined }),
+};
+
+/** DELETE relatif à `/api` ; la réponse (204, sans corps) n'est pas lue. */
+export function apiDelete(path: string): Promise<void> {
+  return request(path, { method: 'DELETE' }, noContent);
+}

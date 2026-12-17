@@ -15,3 +15,8 @@ export function t(key: MessageKey): string {
   }
   return node as string;
 }
+
+/** Texte français avec variables `{nom}` ; remplacement littéral (les `$&`, `$'` du nom restent intacts). */
+export function format(key: MessageKey, vars: Record<string, string>): string {
+  return t(key).replace(/\{(\w+)\}/g, (match, name: string) => vars[name] ?? match);
+}

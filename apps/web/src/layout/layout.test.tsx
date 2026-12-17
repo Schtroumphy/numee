@@ -122,10 +122,13 @@ describe('CA4 · page introuvable', () => {
 });
 
 describe('pages à venir', () => {
-  it.each(NAV)('$path : « Cette section arrive bientôt. »', async (n) => {
-    renderApp(n.path);
-    expect(await screen.findByText('Cette section arrive bientôt.')).toBeVisible();
-  });
+  it.each(NAV.filter((n) => n.path !== '/annee'))(
+    '$path : « Cette section arrive bientôt. »',
+    async (n) => {
+      renderApp(n.path);
+      expect(await screen.findByText('Cette section arrive bientôt.')).toBeVisible();
+    },
+  );
 });
 
 describe('CA6 · tous les textes visibles et libellés viennent de fr.ts', () => {

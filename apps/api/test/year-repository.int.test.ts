@@ -81,7 +81,7 @@ describe('createRepositories (xt2.1)', () => {
 
 describe('erreurs typées', () => {
   it('héritent de RepositoryError et portent code, messages français et champs', async () => {
-    const [d] = await makeDomains(alice, 'Santé');
+    const [d] = await makeDomains(alice, 'Santé', 'Autre');
     await goalsOf(alice).create({ year: 2026, domainId: d!.id, title: 'T' });
 
     const inUse = await rejection(domainsOf(alice).delete(d!.id));
@@ -92,8 +92,7 @@ describe('erreurs typées', () => {
       code: 'life_domain_in_use',
       domainId: d!.id,
       goalCount: 1,
-      message:
-        "Ce domaine contient encore des objectifs (actifs ou archivés) : supprimez-les ou déplacez-les d'abord.",
+      message: 'Ce domaine contient encore des objectifs : choisissez un domaine où les déplacer.',
     });
 
     const reorder = await rejection(domainsOf(alice).reorder([d!.id, d!.id]));
@@ -376,7 +375,7 @@ describe('lifeDomains · delete (CA6)', () => {
   });
 
   it('CA6 · objectif archivé : refus aussi', async () => {
-    const [a] = await makeDomains(alice, 'A');
+    const [a] = await makeDomains(alice, 'A', 'B');
     const goal = await goalsOf(alice).create({ year: 2026, domainId: a!.id, title: 'T' });
     await goalsOf(alice).archive(goal.id);
     const error = await rejection(domainsOf(alice).delete(a!.id));
@@ -387,7 +386,7 @@ describe('lifeDomains · delete (CA6)', () => {
   });
 
   it('CA6 · goalCount compte actifs, archivés et toutes années', async () => {
-    const [a] = await makeDomains(alice, 'A');
+    const [a] = await makeDomains(alice, 'A', 'B');
     const g1 = await goalsOf(alice).create({ year: 2026, domainId: a!.id, title: '1' });
     await goalsOf(alice).create({ year: 2026, domainId: a!.id, title: '2' });
     await goalsOf(alice).create({ year: 2027, domainId: a!.id, title: '3' });

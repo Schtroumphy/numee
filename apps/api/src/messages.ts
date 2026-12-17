@@ -29,7 +29,11 @@ export const MESSAGES = {
     'UPLOADS_DIR est absente : en production, définissez un chemin de dossier absolu.',
   uploadsDirNotWritable: "Le dossier d'uploads n'est pas accessible en écriture.",
   lifeDomainInUse:
-    "Ce domaine contient encore des objectifs (actifs ou archivés) : supprimez-les ou déplacez-les d'abord.",
+    'Ce domaine contient encore des objectifs : choisissez un domaine où les déplacer.',
+  lastDomainWithGoals:
+    "Impossible de supprimer votre seul domaine tant qu'il contient des objectifs.",
+  invalidMoveTarget: 'Le domaine de destination doit être différent du domaine supprimé.',
+  invalidLifeDomainId: 'Identifiant de domaine invalide.',
   invalidReorder: 'Liste de domaines invalide pour le réordonnancement.',
   domainNotFound: 'Domaine introuvable.',
 } as const;
@@ -44,4 +48,8 @@ export const ERROR_CODES = {
   forbidden: 'forbidden',
   tooManyRequests: 'too_many_requests',
   internal: 'internal_error',
+  lifeDomainInUse: 'life_domain_in_use',
+  lastDomainWithGoals: 'life_domain_last_with_goals',
+  invalidReorder: 'invalid_reorder',
+  invalidMoveTarget: 'invalid_move_target',
 } as const;

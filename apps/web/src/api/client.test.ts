@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiRequestError, apiPost } from './client';
+import { ApiRequestError, apiDelete, apiPatch, apiPost, apiPut } from './client';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -113,5 +113,32 @@ describe('CA6 · métadonnées d’erreur', () => {
     stub(new TypeError('Failed to fetch'));
     const error = await catchError(apiPost('/x', {}, okSchema));
     expect(error.status).toBeNull();
+  });
+});
+
+describe('apiPut, apiPatch et apiDelete', () => {
+  it('PUT et PATCH envoient du JSON avec la bonne méthode', async () => {
+    const put = stub(json(200, { success: true }));
+    await apiPut('/x', { a: 1 }, okSchema);
+    const putCall = put.mock.calls[0] as unknown as [string, RequestInit];
+    expect(putCall[0]).toBe('/api/x');
+    expect(putCall[1]).toMatchObject({ method: 'PUT', body: '{"a":1}' });
+    const patch = stub(json(200, { success: true }));
+    await apiPatch('/y', { b: 2 }, okSchema);
+    const patchCall = patch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(patchCall[1]).toMatchObject({ method: 'PATCH', body: '{"b":2}' });
+  });
+
+  it('DELETE accepte une réponse 204 sans corps', async () => {
+    const fetchMock = stub(new Response(null, { status: 204 }));
+    await expect(apiDelete('/z')).resolves.toBeUndefined();
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    expect(calls[0]?.[1]).toMatchObject({ method: 'DELETE' });
+  });
+
+  it("DELETE remonte l'erreur de l'API (409)", async () => {
+    stub(json(409, { error: 'life_domain_in_use', message: 'Domaine utilisé.' }));
+    const error = await catchError(apiDelete('/z'));
+    expect(error).toMatchObject({ status: 409, code: 'life_domain_in_use' });
   });
 });

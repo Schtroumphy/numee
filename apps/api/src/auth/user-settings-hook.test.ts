@@ -30,3 +30,23 @@ describe('hook user_settings', () => {
     expect(logger.error).not.toHaveBeenCalled();
   });
 });
+
+describe('hook domaines par défaut', () => {
+  function dbWithDefaultsFailure(failure: Error) {
+    return {
+      insert: () => ({ values: () => Promise.resolve() }),
+      transaction: () => Promise.reject(failure),
+      delete: () => ({ where: vi.fn(() => Promise.resolve()) }),
+    } as unknown as Database;
+  }
+
+  it("l'échec de createDefaults compense (suppression) et relance l'erreur d'origine", async () => {
+    const original = new Error('échec domaines');
+    const db = dbWithDefaultsFailure(original);
+    const deleteSpy = vi.spyOn(db, 'delete');
+    await expect(createUserSettingsHook(db, { error: vi.fn() })({ id: 'u1' })).rejects.toBe(
+      original,
+    );
+    expect(deleteSpy).toHaveBeenCalledTimes(1);
+  });
+});
