@@ -9,11 +9,18 @@ import {
   useUpdateGoal,
 } from '../../api/annual-goals';
 import { LIFE_DOMAINS_KEY, useLifeDomains } from '../../api/life-domains';
+import { useSession } from '../../api/auth';
 import { Button } from '../../components/ui/Button';
 import { FormError } from '../../components/ui/FormError';
+import { ViewToggle } from '../../components/ui/ViewToggle';
+import { readGoalsView, writeGoalsView, type GoalsView } from '../../lib/view-preference';
 import { format, t } from '../../i18n';
 import { ArchiveGoalDialog } from './ArchiveGoalDialog';
 import { GoalForm, type GoalFormValues } from './GoalForm';
+import { GoalBoard } from './GoalBoard';
+import { GoalCard } from './GoalCard';
+import { GoalList } from './GoalList';
+import { GoalRow } from './GoalRow';
 import { GoalTile } from './GoalTile';
 import { currentYear } from './progress';
 
@@ -26,6 +33,21 @@ export function GoalsSection() {
   const [archivingId, setArchivingId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const userId = useSession().data?.user.id ?? null;
+  const [viewState, setViewState] = useState<{ userId: string | null; view: GoalsView } | null>(
+    null,
+  );
+  // Préférence lue pour l'utilisatrice courante ; un autre compte relit sa propre clé.
+  const view: GoalsView =
+    viewState && viewState.userId === userId
+      ? viewState.view
+      : userId
+        ? readGoalsView(userId)
+        : 'board';
+  const changeView = (next: GoalsView) => {
+    setViewState({ userId, view: next });
+    if (userId) writeGoalsView(userId, next);
+  };
   const domainsQuery = useLifeDomains();
   const query = useAnnualGoals(year);
   const create = useCreateGoal();
@@ -136,8 +158,9 @@ export function GoalsSection() {
         </li>
       );
     }
+    const Item = view === 'board' ? GoalCard : GoalRow;
     return (
-      <GoalTile
+      <Item
         key={goal.id}
         goal={goal}
         domain={domainOf(goal.domainId)}
@@ -152,7 +175,7 @@ export function GoalsSection() {
       <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold text-ink">
         {t('goals.title')}
       </h2>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="secondary"
           disabled={year <= YEAR_MIN}
@@ -171,6 +194,17 @@ export function GoalsSection() {
         >
           {t('goals.nextYear')}
         </Button>
+        <div className="ml-auto">
+          <ViewToggle
+            label={t('goals.view.label')}
+            value={view}
+            onChange={changeView}
+            options={[
+              { value: 'board', label: t('goals.view.board') },
+              { value: 'list', label: t('goals.view.list') },
+            ]}
+          />
+        </div>
       </div>
 
       {notice ? <FormError message={notice} /> : null}
@@ -187,10 +221,11 @@ export function GoalsSection() {
       {goals && active.length === 0 && editing?.kind !== 'new' ? (
         <p className="text-ink-muted">{t('goals.empty')}</p>
       ) : null}
-      {active.length > 0 ? (
-        <ul aria-label={t('goals.listLabel')} className="grid gap-3 sm:grid-cols-2">
-          {active.map(renderGoal)}
-        </ul>
+      {active.length > 0 && view === 'board' ? (
+        <GoalBoard goals={active} domains={domains ?? []} renderItem={renderGoal} />
+      ) : null}
+      {active.length > 0 && view === 'list' ? (
+        <GoalList goals={active} domains={domains ?? []} renderItem={renderGoal} />
       ) : null}
 
       {editing?.kind === 'new' ? (
