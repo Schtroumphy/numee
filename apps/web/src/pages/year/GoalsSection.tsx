@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { GOAL_YEAR_MAX as YEAR_MAX, GOAL_YEAR_MIN as YEAR_MIN } from '@numee/shared';
 import {
   useAnnualGoals,
   useCreateGoal,
@@ -152,14 +153,22 @@ export function GoalsSection() {
         {t('goals.title')}
       </h2>
       <div className="flex items-center gap-2">
-        <Button variant="secondary" onClick={() => setYear((value) => value - 1)}>
+        <Button
+          variant="secondary"
+          disabled={year <= YEAR_MIN}
+          onClick={() => setYear((value) => Math.max(YEAR_MIN, value - 1))}
+        >
           {t('goals.previousYear')}
         </Button>
         <p aria-live="polite" className="font-semibold text-ink">
           <span className="sr-only">{format('goals.yearLabelColon', {})}</span>
           {year}
         </p>
-        <Button variant="secondary" onClick={() => setYear((value) => value + 1)}>
+        <Button
+          variant="secondary"
+          disabled={year >= YEAR_MAX}
+          onClick={() => setYear((value) => Math.min(YEAR_MAX, value + 1))}
+        >
           {t('goals.nextYear')}
         </Button>
       </div>
@@ -236,7 +245,12 @@ export function GoalsSection() {
                     domain={domainOf(goal.domainId)}
                     archived
                     unarchiving={unarchive.isPending && unarchive.variables === goal.id}
-                    onUnarchive={() => unarchive.mutate(goal.id)}
+                    onUnarchive={() => {
+                      setNotice(null);
+                      unarchive.mutate(goal.id, {
+                        onError: (error) => setNotice(error.message),
+                      });
+                    }}
                   />
                 ))}
               </ul>
