@@ -54,6 +54,12 @@ export const fr = {
     needDomainLink: 'Aller aux domaines de vie',
     add: 'Nouvel objectif',
     listLabel: 'Liste des objectifs',
+    otherDomain: 'Autres objectifs',
+    view: {
+      label: 'Affichage des objectifs',
+      board: 'Vision board',
+      list: 'Liste',
+    },
     domain: 'Domaine : {name}',
     progressText: '{value} %',
     progressLabel: 'Avancement de {title}',

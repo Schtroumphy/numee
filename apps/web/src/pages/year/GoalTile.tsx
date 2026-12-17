@@ -1,6 +1,7 @@
 import type { AnnualGoalOutput, LifeDomainOutput } from '@numee/shared';
 import { apiUrl } from '../../api/client';
 import { Button } from '../../components/ui/Button';
+import { ProgressBar } from '../../components/ui/ProgressBar';
 import { format } from '../../i18n';
 import { GoalImageDropzone } from './GoalImageDropzone';
 
@@ -43,21 +44,11 @@ export function GoalTile({
         <p className="text-sm text-ink-muted">{format('goals.domain', { name: domain.name })}</p>
       ) : null}
       {goal.description ? <p className="text-ink">{goal.description}</p> : null}
-      <div className="flex items-center gap-2">
-        <div
-          role="progressbar"
-          aria-label={format('goals.progressLabel', vars)}
-          aria-valuenow={goal.progress}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          className="h-3 flex-1 overflow-hidden rounded-control border border-border bg-canvas"
-        >
-          <div className="h-full bg-accent" style={{ width: `${goal.progress}%` }} />
-        </div>
-        <span className="text-sm font-medium text-ink">
-          {format('goals.progressText', { value: String(goal.progress) })}
-        </span>
-      </div>
+      <ProgressBar
+        value={goal.progress}
+        label={format('goals.progressLabel', vars)}
+        valueText={format('goals.progressText', { value: String(goal.progress) })}
+      />
       <div className="flex flex-wrap gap-2">
         {archived ? (
           <Button variant="secondary" busy={unarchiving} onClick={onUnarchive}>
