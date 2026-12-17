@@ -201,5 +201,15 @@ flowchart LR
   Repo --> Dom[packages/domain]
   Auth[hook Better Auth] -->|createDefaults| Repo
 </pre>
+<h2>Objectifs annuels et images (numee-xt2.3)</h2>
+<p>Routes <code>GET/POST /annual-goals</code>, <code>GET/PATCH /annual-goals/:id</code>, archivage et désarchivage par <code>POST /annual-goals/:id/…</code>, <code>PUT/GET/DELETE /annual-goals/:id/image</code>. L'image arrive en corps binaire brut (limite 5 Mio, sans <code>@fastify/multipart</code>), son format est déterminé par signature (<code>detectImageFormat</code> dans <code>packages/domain</code>), le fichier est écrit sous <code>&lt;userId&gt;/&lt;uuid&gt;.&lt;ext&gt;</code> puis servi uniquement par l'API authentifiée (<code>nosniff</code>, CSP sandbox). La sortie JSON expose <code>imageUrl</code>, plus <code>imagePath</code>. nginx : <code>client_max_body_size 6m</code> sur <code>/api/</code>. Voir <a href="../adr/0012-images-objectifs-upload-binaire.md">ADR 0012</a> et <a href="../increments/numee-xt2.3-objectifs-annuels/index.html">l'incrément</a>.</p>
+<pre class="mermaid">
+flowchart LR
+  Page[Year · GoalsSection] --> Q[hooks TanStack Query] -->|/api/annual-goals| Ng[nginx · 6m] --> R[routes annual-goals]
+  R --> Repo[repository annualGoals] --> PG[(PostgreSQL)]
+  R --> Det[domain · detectImageFormat]
+  R -->|tmp + rename, puis suppression de l'ancien| Vol[(volume uploads)]
+  R -->|GET image authentifié| Page
+</pre>
 <script type="module">import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});</script>
 </body></html>
