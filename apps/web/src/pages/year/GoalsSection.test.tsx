@@ -117,11 +117,13 @@ function fakeServer(
         goals.find((g) => g.id === id),
       );
     };
-    if (method === 'GET' && !id)
+    if (method === 'GET' && !id) {
+      const wanted = Number(new URL(url, 'http://x').searchParams.get('year') ?? YEAR);
       return json(
         200,
-        goals.filter((g) => g.year === YEAR),
+        goals.filter((g) => g.year === wanted),
       );
+    }
     if (method === 'POST' && !id) {
       const b = JSON.parse(raw as string) as Partial<Goal>;
       const created = goal(`n${(seq += 1)}`, b.title ?? '', {
@@ -176,7 +178,7 @@ const fileInput = (root: ParentNode = document) =>
 async function openForm(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: /Nouvel objectif/i }));
 }
-const submitCreate = /^(créer|enregistrer|ajouter)/i;
+const submitCreate = /^(créer l'objectif|enregistrer)/i;
 
 describe('CA1 · création', () => {
   it('crée un objectif (titre + domaine) : POST puis apparition dans la liste de l’année', async () => {
@@ -352,7 +354,8 @@ describe('CA4 · image', () => {
     await user.click(screen.getByRole('button', { name: /Retirer l.image de Japon/i }));
     await waitFor(() => expect(server.mutations()[0]).toMatchObject({ method: 'DELETE' }));
     await waitFor(() => expect(screen.queryByRole('img')).toBeNull());
-    expect(screen.getByText('✈️')).toBeInTheDocument();
+    const tile = screen.getByText('Japon').closest('li, article') as HTMLElement;
+    expect(within(tile).getByText('✈️')).toBeInTheDocument();
     expect(await screen.findByText(/Image retirée/)).toBeInTheDocument();
   });
 
