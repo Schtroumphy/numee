@@ -36,6 +36,9 @@ export const MESSAGES = {
   invalidLifeDomainId: 'Identifiant de domaine invalide.',
   invalidReorder: 'Liste de domaines invalide pour le réordonnancement.',
   domainNotFound: 'Domaine introuvable.',
+  invalidGoalId: "Identifiant d'objectif invalide.",
+  imageRejected: 'Image non acceptée : formats JPEG, PNG, WebP ou GIF, 5 Mo maximum.',
+  goalArchived: "Un objectif archivé doit d'abord être désarchivé.",
 } as const;
 
 /** Codes d'erreur stables (champ `error` de la réponse). */
@@ -52,4 +55,6 @@ export const ERROR_CODES = {
   lastDomainWithGoals: 'life_domain_last_with_goals',
   invalidReorder: 'invalid_reorder',
   invalidMoveTarget: 'invalid_move_target',
+  imageRejected: 'image_rejected',
+  goalArchived: 'goal_archived',
 } as const;

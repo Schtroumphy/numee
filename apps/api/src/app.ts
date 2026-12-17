@@ -4,6 +4,8 @@ import type { Database } from '@numee/db';
 import { createProxyMatcher, DEFAULT_TRUSTED_PROXIES } from './client-ip.js';
 import { registerErrorHandling } from './errors.js';
 import type { Auth } from './auth/auth.js';
+import { registerAnnualGoalsRoutes } from './routes/annual-goals.js';
+import { createGoalImageStore } from './uploads/goal-images.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerHealthRoute } from './routes/health.js';
 import { registerLifeDomainsRoutes } from './routes/life-domains.js';
@@ -19,6 +21,8 @@ export interface BuildAppOptions {
   auth?: Auth;
   /** Pairs TCP (IP ou CIDR) dont `X-Real-IP` est cru ; défaut : boucle locale et réseaux privés. */
   trustedProxies?: readonly string[];
+  /** Dossier d'uploads (absolu) ; requis pour monter les routes d'objectifs. */
+  uploadsDir?: string;
   logger?: FastifyServerOptions['logger'];
 }
 
@@ -50,6 +54,9 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   const requireUser = createRequireUser(resolveSession, db);
   registerMeSettingsRoutes(app, requireUser);
   registerLifeDomainsRoutes(app, requireUser);
+  if (options.uploadsDir) {
+    registerAnnualGoalsRoutes(app, requireUser, createGoalImageStore(options.uploadsDir, app.log));
+  }
   if (auth)
     registerAuthRoutes(
       app,
