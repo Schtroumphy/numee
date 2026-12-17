@@ -212,10 +212,10 @@ describe('createAnnualGoalSchema', () => {
     expect(createAnnualGoalSchema.safeParse({ ...valid, year: '2026' }).success).toBe(false);
   });
 
-  it('CA3 · domaine absent : « Le domaine est obligatoire. »', () => {
+  it('CA3 · domaine absent : « Choisissez un domaine pour cet objectif. »', () => {
     const sansDomaine = { year: valid.year, title: valid.title };
     expect(messages(createAnnualGoalSchema.safeParse(sansDomaine))).toContain(
-      'Le domaine est obligatoire.',
+      'Choisissez un domaine pour cet objectif.',
     );
   });
 
@@ -334,14 +334,18 @@ describe('schémas de sortie', () => {
       title: 'T',
       description: null,
       progress: 0,
-      imagePath: null,
+      imageUrl: null,
       status: 'active',
       createdAt: now,
       updatedAt: now,
     };
     expect(annualGoalSchema.safeParse(goal).success).toBe(true);
     expect(
-      annualGoalSchema.safeParse({ ...goal, status: 'archived', imagePath: 'u/g.png' }).success,
+      annualGoalSchema.safeParse({
+        ...goal,
+        status: 'archived',
+        imageUrl: '/annual-goals/x/image?v=1',
+      }).success,
     ).toBe(true);
     expect(annualGoalSchema.safeParse({ ...goal, status: 'done' }).success).toBe(false);
     expect(annualGoalSchema.safeParse({ ...goal, progress: 12.5 }).success).toBe(false);

@@ -129,7 +129,12 @@ export function LifeDomainsSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold text-ink">
+      <h2
+        id="domaines-de-vie"
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-xl font-semibold text-ink"
+      >
         {t('lifeDomains.title')}
       </h2>
       <div role="status" aria-live="polite" className="sr-only">

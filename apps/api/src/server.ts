@@ -12,6 +12,7 @@ async function main(): Promise<void> {
   const auth = createAuth({ db, env });
   const app = await buildApp({
     db,
+    uploadsDir: env.UPLOADS_DIR,
     auth,
     resolveSession: createSessionResolver(auth),
     trustedProxies: env.AUTH_TRUSTED_PROXIES,

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>numee-xt2.3 — Objectifs annuels</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:18px/1.5 system-ui;background:#faf6ee;color:#4a443d}
+section{display:none;min-height:100vh;box-sizing:border-box;padding:3rem 4rem}
+section.on{display:block}h1,h2{color:#5f7f5a}.card{background:#fff;border-radius:12px;padding:1rem 1.5rem}
+nav{position:fixed;bottom:1rem;right:1.5rem;font-size:.85rem;color:#8a8278}
+</style></head><body>
+<section class="on"><h1>numee-xt2.3 · Créer, modifier, archiver un objectif annuel</h1><p>2026-12-17 · branche <code>feature/numee-xt2.3-objectifs-annuels</code> · <a href="../../specs/numee-xt2.3.md">spec</a> · Epic 1 · Année (US-A2)</p></section>
+<section><h2>Le besoin</h2><p><strong>US-A2</strong> : je crée, modifie, archive un objectif (titre, domaine, description, progression en %, image).</p><ul>
+<li>CA1 : création pour l'année affichée, progression 0 % et statut actif par défaut.</li>
+<li>CA2-CA3 : titre et domaine obligatoires, progression entière 0-100, messages en français.</li>
+<li>CA4-CA5 : image déposée sur la tuile (ou via un bouton), remplaçable, retirable ; JPEG, PNG, WebP, GIF, 5 Mo maximum.</li>
+<li>CA6 : archivage réversible, jamais de suppression définitive.</li>
+<li>CA7-CA8 : isolation entre utilisatrices ; usage complet au clavier et lecteur d'écran (AA).</li></ul></section>
+<section><h2>Ce qui a changé</h2><div class="card"><p><strong>Avant</strong> : l'écran Année n'affichait que les domaines de vie (xt2.2).</p>
+<p><strong>Après</strong> : une section « Objectifs » (<code>GoalsSection</code>) : action « Nouvel objectif », tuiles d'objectifs actifs (image à la place de l'emoji du domaine, progression exposée en valeur numérique), formulaire de création/modification (titre, domaine, description, progression par champ numérique et curseur), zone de dépôt d'image avec bouton « Choisir une image » et retrait, confirmation d'archivage, liste des archives avec désarchivage. États vides « Aucun objectif pour cette année » et « Aucun objectif archivé ». Mise en page finale vision board / liste : xt2.4.</p>
+<p>Aucune capture d'écran n'est jointe à cet incrément.</p></div></section>
+<section><h2>Architecture</h2><pre class="mermaid">flowchart LR
+  UI[Year · GoalsSection / GoalForm / GoalImageDropzone] --> Hooks[api/annual-goals.ts · TanStack Query]
+  Hooks -->|/api/annual-goals| Routes[routes/annual-goals.ts]
+  Routes --> Sh[packages/shared · schémas Zod]
+  Routes --> Dom[packages/domain · goals, detectImageFormat]
+  Routes --> Repo[repository annualGoals]
+  Routes --> Up[uploads/goal-images.ts]
+  Repo --> PG[(PostgreSQL)]
+  Up --> Vol[(volume uploads)]
+  Ng[nginx /api · limite 6m] --> Routes</pre></section>
+<section><h2>Flux</h2><pre class="mermaid">sequenceDiagram
+  participant W as Web
+  participant A as API
+  participant D as Domain
+  participant R as Repository
+  participant V as Volume uploads
+  W->>A: POST /annual-goals (titre, domaine)
+  A->>R: create (user_id de la session)
+  A-->>W: objectif (imageUrl null)
+  W->>A: PUT /annual-goals/:id/image (octets bruts)
+  A->>D: detectImageFormat (signature)
+  A->>V: écrire .tmp puis rename userId/uuid.ext
+  A->>R: setImage (FOR UPDATE, previousPath)
+  A->>V: supprimer l'ancien fichier (meilleur effort)
+  A-->>W: objectif (imageUrl versionnée)
+  W->>A: GET /annual-goals/:id/image (cookie)
+  A-->>W: flux, nosniff, CSP sandbox</pre></section>
+<section><h2>Données</h2><p>Aucun changement de schéma ni migration (table <code>annual_goals</code> livrée par xt2.1). Évolution de la sortie JSON : <code>imagePath</code> n'est plus exposé, remplacé par <code>imageUrl</code>.</p><pre class="mermaid">erDiagram
+  life_domains ||--o{ annual_goals : "FK composite RESTRICT"
+  annual_goals { uuid id PK
+    uuid user_id FK
+    smallint year
+    uuid domain_id FK
+    text title
+    smallint progress
+    text image_path "chemin relatif userId/uuid.ext"
+    text status "actif / archivé" }</pre></section>
+<section><h2>⚠️ Points critiques</h2><ul>
+<li>Aucune confiance dans le client : le format est décidé par la signature des octets, le nom de fichier est généré côté serveur ; SVG et HTML refusés (415).</li>
+<li>Image servie uniquement par <code>GET /annual-goals/:id/image</code> authentifié, avec <code>nosniff</code> et CSP sandbox ; le volume n'est pas exposé par nginx.</li>
+<li>Remplacement : écrire, enregistrer en base, puis supprimer l'ancien fichier ; objectif archivé non modifiable (409 <code>goal_archived</code>) ; progression à 100 % reste active.</li>
+<li>Le corps nginx est limité à 6m pour <code>/api/</code> ; un 413 de nginx renvoie du HTML, le client web traite tout 413 comme « image refusée ».</li>
+<li>Dettes (ADR 0012) : fichier orphelin possible si arrêt entre <code>rename</code> et base, purge des fichiers d'un compte supprimé, sauvegarde du volume (numee-c9g.2). GIF animé et grandes dimensions acceptés tels quels.</li>
+<li>Nits de l'auto-revue laissés à plus tard : garde TOCTOU d'archivage, 404 générique, authentification avant analyse de l'image, constantes dupliquées côté db.</li>
+<li>Décisions par défaut à confirmer (label <code>a-confirmer</code>) : année non modifiable, changer de domaine garde l'image, PUT/DELETE image renvoient l'objectif.</li></ul></section>
+<section><h2>Tests</h2><ul>
+<li>Unitaires : domain 355 (couverture 100 %), shared 139, api 178, web 496.</li>
+<li>Intégration : 306 (isolation A/B, images, repository).</li>
+<li>E2E : 16 (dont le parcours des objectifs annuels).</li>
+<li>Lint et typecheck OK. Chiffres issus des notes beads (étape 6) ; ils précèdent les derniers correctifs de tests et de désarchivage.</li></ul></section>
+<section><h2>Décisions</h2><ul>
+<li><a href="../../adr/0012-images-objectifs-upload-binaire.md">ADR 0012</a> (statut proposé) : upload binaire brut, type réel par signature, nom généré, écriture atomique, service authentifié, nginx 6m, sans nouvelle dépendance.</li>
+<li>Complète <a href="../../adr/0011-schema-annee.md">ADR 0011</a> §7 (grammaire de chemin, volume <code>uploads</code>).</li></ul></section>
+<section><h2>Et ensuite</h2><ul>
+<li>numee-xt2.4 : vision board et liste des objectifs (US-A1).</li>
+<li>numee-xt2.6 : bilan de l'année et passage à l'année suivante (US-A4).</li>
+<li>Suivi : sauvegarde du volume uploads (numee-c9g.2).</li></ul></section>
+<nav id="n"></nav>
+<script type="module">
+import m from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';m.initialize({startOnLoad:true});
+const s=[...document.querySelectorAll('section')];let i=0;
+const go=k=>{i=Math.max(0,Math.min(s.length-1,k));s.forEach((e,j)=>e.classList.toggle('on',j===i));n.textContent=`${i+1} / ${s.length} · ← →`};
+addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key))go(i+1);if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);if(e.key==='Home')go(0);if(e.key==='End')go(s.length-1)});go(0);
+</script></body></html>

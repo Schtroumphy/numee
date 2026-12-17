@@ -552,7 +552,7 @@ describe('annualGoals · create et défauts (CA3)', () => {
     expect(g.description).toBe('Détail');
   });
 
-  it('CA3 · ignore progress, status, imagePath, userId passés à la création', async () => {
+  it('CA3 · ignore status, imagePath, userId passés à la création (progress est conservé)', async () => {
     const [d] = await makeDomains(alice, 'Santé');
     const g = await goalsOf(alice).create({
       year: 2026,
@@ -563,7 +563,7 @@ describe('annualGoals · create et défauts (CA3)', () => {
       imagePath: 'u/x.png',
       userId: bob.id,
     } as never);
-    expect(g).toMatchObject({ userId: alice.id, progress: 0, status: 'active', imagePath: null });
+    expect(g).toMatchObject({ userId: alice.id, progress: 80, status: 'active', imagePath: null });
     expect(await dbGoals(bob.id)).toHaveLength(0);
   });
 
@@ -794,7 +794,7 @@ describe('annualGoals · images (CA8)', () => {
   it('CA8 · setImage conserve le chemin relatif seul', async () => {
     const g = await oneGoal();
     const updated = await goalsOf(alice).setImage(g.id, `${alice.id}/g.png`);
-    expect(updated?.imagePath).toBe(`${alice.id}/g.png`);
+    expect(updated?.goal.imagePath).toBe(`${alice.id}/g.png`);
     expect((await goalsOf(alice).get(g.id))?.imagePath).toBe(`${alice.id}/g.png`);
   });
 
@@ -831,7 +831,7 @@ describe('annualGoals · images (CA8)', () => {
   it("CA8 · setImage remplace l'image précédente", async () => {
     const g = await oneGoal();
     await goalsOf(alice).setImage(g.id, `${alice.id}/un.png`);
-    expect((await goalsOf(alice).setImage(g.id, `${alice.id}/deux.png`))?.imagePath).toBe(
+    expect((await goalsOf(alice).setImage(g.id, `${alice.id}/deux.png`))?.goal.imagePath).toBe(
       `${alice.id}/deux.png`,
     );
   });
@@ -840,13 +840,13 @@ describe('annualGoals · images (CA8)', () => {
     const g = await oneGoal();
     await goalsOf(alice).setImage(g.id, `${alice.id}/g.png`);
     const cleared = await goalsOf(alice).clearImage(g.id);
-    expect(cleared?.imagePath).toBeNull();
+    expect(cleared?.goal.imagePath).toBeNull();
     expect((await dbGoals(alice.id))[0]?.imagePath).toBeNull();
   });
 
   it('CA8 · clearImage sans image : idempotent', async () => {
     const g = await oneGoal();
-    expect((await goalsOf(alice).clearImage(g.id))?.imagePath).toBeNull();
+    expect((await goalsOf(alice).clearImage(g.id))?.goal.imagePath).toBeNull();
   });
 
   it("CA8 · supprimer l'objectif ne laisse aucune référence", async () => {
@@ -860,7 +860,7 @@ describe('annualGoals · images (CA8)', () => {
   it('CA8 · aucun effet disque : le repository ne crée ni ne supprime de fichier (chemin sans fichier accepté)', async () => {
     const g = await oneGoal();
     expect(
-      (await goalsOf(alice).setImage(g.id, `${alice.id}/inexistant/fichier.png`))?.imagePath,
+      (await goalsOf(alice).setImage(g.id, `${alice.id}/inexistant/fichier.png`))?.goal.imagePath,
     ).toBe(`${alice.id}/inexistant/fichier.png`);
   });
 
@@ -1138,7 +1138,7 @@ describe("annualGoals · image sous le dossier de l'utilisatrice et domaine supp
       expect(error).toBeInstanceOf(InvalidImagePathError);
     }
     expect((await goalsOf(alice).get(g.id))?.imagePath).toBeNull();
-    expect((await goalsOf(alice).setImage(g.id, `${alice.id}/x.jpg`))?.imagePath).toBe(
+    expect((await goalsOf(alice).setImage(g.id, `${alice.id}/x.jpg`))?.goal.imagePath).toBe(
       `${alice.id}/x.jpg`,
     );
   });

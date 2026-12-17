@@ -6,6 +6,8 @@ server {
   # Proxy vers l'API (service compose « api »). Ports injectés par envsubst (WEB_CONTAINER_PORT, API_PORT).
   # Résolution DNS à chaque requête (DNS embarqué de Docker) : survit au changement d'IP de api après redéploiement.
   location /api/ {
+    # Dépôt d'image d'objectif : 5 Mio + marge ; le reste du site garde la limite par défaut (ADR 0012 §7).
+    client_max_body_size 6m;
     resolver 127.0.0.11 valid=10s;
     set $api_upstream http://api:${API_PORT};
     rewrite ^/api/(.*)$ /$1 break;

@@ -29,6 +29,12 @@ function editableValues(
   return kept;
 }
 
+/** Résultat d'un changement d'image : l'objectif et le chemin remplacé (à supprimer du disque). */
+export interface ImageChange {
+  goal: AnnualGoal;
+  previousPath: string | null;
+}
+
 /** Objectifs annuels de l'utilisatrice courante, toujours filtrés par `user_id` (ADR 0005 §4). */
 export function createAnnualGoalsRepository(db: Database, userId: string) {
   const mine = (id: string) => and(eq(annualGoals.id, id), eq(annualGoals.userId, userId));
@@ -65,6 +71,19 @@ export function createAnnualGoalsRepository(db: Database, userId: string) {
     return row ?? null;
   }
 
+  async function swapImage(id: string, imagePath: string | null): Promise<ImageChange | null> {
+    return db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({ imagePath: annualGoals.imagePath })
+        .from(annualGoals)
+        .where(mine(id))
+        .for('update');
+      if (!current) return null;
+      const [goal] = await tx.update(annualGoals).set({ imagePath }).where(mine(id)).returning();
+      return goal ? { goal, previousPath: current.imagePath } : null;
+    });
+  }
+
   return {
     /** Objectifs d'une année, triés par position du domaine puis ancienneté ; archivés exclus par défaut. */
     async listByYear(
@@ -87,7 +106,7 @@ export function createAnnualGoalsRepository(db: Database, userId: string) {
 
     get,
 
-    /** Crée un objectif actif à 0 %, sans image ; `GoalDomainNotFoundError` si le domaine n'est pas le sien. */
+    /** Crée un objectif actif (0 % par défaut), sans image ; `GoalDomainNotFoundError` si le domaine n'est pas le sien. */
     async create(input: CreateAnnualGoalInput): Promise<AnnualGoal> {
       try {
         return await db.transaction(async (tx) => {
@@ -100,6 +119,7 @@ export function createAnnualGoalsRepository(db: Database, userId: string) {
               domainId: input.domainId,
               title: input.title,
               description: input.description ?? null,
+              ...(input.progress !== undefined ? { progress: input.progress } : {}),
             })
             .returning();
           if (!row) throw new Error('Objectif non enregistré');
@@ -131,16 +151,19 @@ export function createAnnualGoalsRepository(db: Database, userId: string) {
 
     unarchive: (id: string) => change(id, { status: 'active' }),
 
-    /** Enregistre la référence d'image (chemin relatif sûr sous `<userId>/`) ; aucun effet sur le disque. */
-    async setImage(id: string, relativePath: string): Promise<AnnualGoal | null> {
+    /**
+     * Enregistre la référence d'image (chemin relatif sûr sous `<userId>/`) ; aucun effet sur le disque.
+     * Renvoie aussi l'ancien chemin, lu sous `FOR UPDATE`, pour que l'appelant supprime exactement ce fichier.
+     */
+    async setImage(id: string, relativePath: string): Promise<ImageChange | null> {
       // Le fichier d'une utilisatrice vit sous `<userId>/` : jamais un chemin sous le dossier d'une autre.
       if (!isSafeUploadRelativePath(relativePath) || !relativePath.startsWith(`${userId}/`)) {
         throw new InvalidImagePathError();
       }
-      return change(id, { imagePath: relativePath });
+      return swapImage(id, relativePath);
     },
 
-    clearImage: (id: string) => change(id, { imagePath: null }),
+    clearImage: (id: string) => swapImage(id, null),
 
     /** `false` si l'objectif est introuvable. Ne supprime aucun fichier. */
     async delete(id: string): Promise<boolean> {

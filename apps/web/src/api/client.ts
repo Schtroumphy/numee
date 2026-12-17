@@ -33,6 +33,11 @@ export class ApiRequestError extends Error {
 }
 
 export const API_TIMEOUT_MS = 10_000;
+/** Dépôt d'image : jusqu'à 5 Mio, délai plus large. */
+export const UPLOAD_TIMEOUT_MS = 60_000;
+
+/** Code stable de l'API pour une image refusée (type, taille). */
+export const IMAGE_REJECTED_CODE = 'image_rejected';
 
 async function readJson(response: Response): Promise<unknown> {
   try {
@@ -52,13 +57,18 @@ function parseRetryAfter(value: string | null, now = Date.now()): number | null 
   return Math.max(0, Math.ceil((date - now) / 1000));
 }
 
-async function request<T>(path: string, init: RequestInit, schema: ResponseSchema<T>): Promise<T> {
+async function request<T>(
+  path: string,
+  init: RequestInit,
+  schema: ResponseSchema<T>,
+  timeoutMs = API_TIMEOUT_MS,
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       ...init,
       credentials: 'same-origin',
-      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw new ApiRequestError(t('errors.network'), null, null, null, path);
@@ -74,6 +84,16 @@ async function request<T>(path: string, init: RequestInit, schema: ResponseSchem
         response.status,
         apiError.data.error,
         parseRetryAfter(response.headers.get('retry-after')),
+        path,
+      );
+    }
+    // 413 de nginx (corps > limite) : HTML sans JSON, même message que l'API.
+    if (response.status === 413) {
+      throw new ApiRequestError(
+        t('goals.errors.imageRejected'),
+        413,
+        IMAGE_REJECTED_CODE,
+        null,
         path,
       );
     }
@@ -109,6 +129,36 @@ export function apiPost<T>(path: string, body: unknown, schema: ResponseSchema<T
     },
     schema,
   );
+}
+
+/** POST sans corps (actions : archiver, désarchiver). */
+export function apiPostAction<T>(path: string, schema: ResponseSchema<T>): Promise<T> {
+  return request(path, { method: 'POST' }, schema);
+}
+
+/** PUT d'un corps binaire (image) avec son `Content-Type`. */
+export function apiPutBinary<T>(
+  path: string,
+  body: Blob,
+  contentType: string,
+  schema: ResponseSchema<T>,
+): Promise<T> {
+  return request(
+    path,
+    { method: 'PUT', headers: { 'content-type': contentType }, body },
+    schema,
+    UPLOAD_TIMEOUT_MS,
+  );
+}
+
+/** DELETE dont la réponse JSON est lue (retrait d'image). */
+export function apiDeleteJson<T>(path: string, schema: ResponseSchema<T>): Promise<T> {
+  return request(path, { method: 'DELETE' }, schema);
+}
+
+/** URL publique d'une ressource de l'API (préfixe `/api`). */
+export function apiUrl(path: string): string {
+  return `/api${path}`;
 }
 
 function sendJson<T>(
