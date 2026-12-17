@@ -39,6 +39,13 @@ describe('surface publique de @numee/domain', () => {
         'isGoalStatus',
         'isValidGoalYear',
         'isValidProgress',
+        // goals
+        'GOAL_IMAGE_FORMATS',
+        'GOAL_IMAGE_MAX_BYTES',
+        'GOAL_IMAGE_META',
+        'canModifyGoal',
+        'checkGoalImage',
+        'detectImageFormat',
       ].sort(),
     );
   });
