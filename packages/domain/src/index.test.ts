@@ -23,6 +23,7 @@ describe('surface publique de @numee/domain', () => {
         'externalEventPoints',
         'fillRatio',
         'findRedChainAlerts',
+        'groupGoalsByDomain',
         'itemPoints',
         'levelFor',
         'moveId',
