@@ -128,6 +128,24 @@ export const reorderLifeDomainsSchema = z
 
 export type ReorderLifeDomainsInput = z.infer<typeof reorderLifeDomainsSchema>;
 
+export const lifeDomainListSchema = z.array(lifeDomainSchema);
+
+export type LifeDomainListOutput = z.infer<typeof lifeDomainListSchema>;
+
+/** Paramètre `:id` des routes de domaine : un identifiant mal formé est refusé en 400 (jamais 500). */
+export const lifeDomainParamsSchema = z
+  .object({ id: z.uuid({ error: 'Identifiant de domaine invalide.' }) })
+  .strict();
+
+export type LifeDomainParams = z.infer<typeof lifeDomainParamsSchema>;
+
+/** Suppression : `moveGoalsTo` désigne le domaine qui recevra les objectifs. */
+export const deleteLifeDomainQuerySchema = z
+  .object({ moveGoalsTo: z.uuid({ error: 'Identifiant de domaine invalide.' }).optional() })
+  .strict();
+
+export type DeleteLifeDomainQuery = z.infer<typeof deleteLifeDomainQuerySchema>;
+
 /** Objectif annuel tel que renvoyé par l'API (sans `user_id`). */
 export const annualGoalSchema = z.object({
   id: z.string(),
