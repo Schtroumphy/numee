@@ -6,6 +6,7 @@ import {
   canModifyGoal,
   checkGoalImage,
   detectImageFormat,
+  groupGoalsByDomain,
   isValidProgress,
 } from './index.js';
 
@@ -105,5 +106,61 @@ describe('CA3 · progression', () => {
   it('entier 0-100 seulement (jamais corrigée)', () => {
     for (const ok of [0, 1, 50, 100]) expect(isValidProgress(ok)).toBe(true);
     for (const ko of [-1, 101, 1.5, Number.NaN, Infinity]) expect(isValidProgress(ko)).toBe(false);
+  });
+});
+
+describe('groupGoalsByDomain', () => {
+  const domains = [
+    { id: 'd2', position: 1 },
+    { id: 'd1', position: 0 },
+    { id: 'd3', position: 2 },
+  ];
+  const goal = (id: string, domainId: string, createdAt: string) => ({ id, domainId, createdAt });
+
+  it('groupe selon l’ordre des domaines et exclut les domaines sans objectif', () => {
+    const { groups, orphans } = groupGoalsByDomain(
+      [goal('a', 'd2', '2026-01-01'), goal('b', 'd1', '2026-01-02')],
+      domains,
+    );
+    expect(groups.map((g) => g.domain.id)).toEqual(['d1', 'd2']);
+    expect(orphans).toEqual([]);
+  });
+
+  it('trie les objectifs d’un groupe par création croissante, stable à égalité', () => {
+    const { groups } = groupGoalsByDomain(
+      [
+        goal('late', 'd1', '2026-03-01'),
+        goal('x', 'd1', '2026-02-01'),
+        goal('y', 'd1', '2026-02-01'),
+        goal('early', 'd1', '2026-01-01'),
+      ],
+      domains,
+    );
+    expect(groups[0]?.goals.map((g) => g.id)).toEqual(['early', 'x', 'y', 'late']);
+  });
+
+  it('renvoie les objectifs au domaine inconnu en orphelins', () => {
+    const { groups, orphans } = groupGoalsByDomain(
+      [goal('o2', 'zz', '2026-02-01'), goal('o1', 'zz', '2026-01-01')],
+      domains,
+    );
+    expect(groups).toEqual([]);
+    expect(orphans.map((g) => g.id)).toEqual(['o1', 'o2']);
+  });
+
+  it('gère les listes vides', () => {
+    expect(groupGoalsByDomain([], domains)).toEqual({ groups: [], orphans: [] });
+    expect(groupGoalsByDomain([goal('a', 'd1', '2026-01-01')], [])).toEqual({
+      groups: [],
+      orphans: [goal('a', 'd1', '2026-01-01')],
+    });
+  });
+
+  it('ne mute pas ses entrées', () => {
+    const gs = [goal('b', 'd2', '2026-02-01'), goal('a', 'd1', '2026-01-01')];
+    const ds = [...domains];
+    groupGoalsByDomain(gs, ds);
+    expect(gs.map((g) => g.id)).toEqual(['b', 'a']);
+    expect(ds.map((d) => d.id)).toEqual(['d2', 'd1', 'd3']);
   });
 });
