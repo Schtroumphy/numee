@@ -134,7 +134,10 @@ export function createLifeDomainsRepository(db: Database, userId: string) {
      * suppression exige `moveGoalsTo` : ils sont déplacés dans la même transaction (tout ou rien).
      * La décision vient de `planDomainDeletion` (domaine). `false` si le domaine est introuvable.
      */
-    async delete(id: string, options: { moveGoalsTo?: string | null } = {}): Promise<boolean> {
+    async delete(
+      id: string,
+      options: { moveGoalsTo?: string | null | undefined } = {},
+    ): Promise<boolean> {
       const moveToId = options.moveGoalsTo ?? null;
       try {
         return await db.transaction(async (tx) => {
