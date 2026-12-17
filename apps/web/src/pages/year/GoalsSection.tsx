@@ -128,7 +128,7 @@ export function GoalsSection() {
   const renderGoal = (goal: (typeof active)[number]) => {
     if (editing?.kind === 'edit' && editing.id === goal.id) {
       return (
-        <li key={goal.id}>
+        <li key={goal.id} className="col-span-full">
           <GoalForm
             year={year}
             domains={domains ?? []}
@@ -146,7 +146,7 @@ export function GoalsSection() {
     }
     if (archiving === goal.id) {
       return (
-        <li key={goal.id}>
+        <li key={goal.id} className="col-span-full">
           <ArchiveGoalDialog
             goal={goal}
             onClose={closeArchive}

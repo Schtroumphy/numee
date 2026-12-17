@@ -30,7 +30,10 @@ export function GoalBoard({ goals, domains, renderItem }: GoalBoardProps) {
         </section>
       ))}
       {orphans.length > 0 ? (
-        <section aria-label={t('goals.otherDomain')}>
+        <section aria-labelledby="goal-group-other" className="flex flex-col gap-3">
+          <h3 id="goal-group-other" className="text-lg font-semibold text-ink">
+            {t('goals.otherDomain')}
+          </h3>
           <ul className={GRID}>{orphans.map(renderItem)}</ul>
         </section>
       ) : null}
