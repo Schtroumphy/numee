@@ -21,6 +21,24 @@ export class LifeDomainInUseError extends RepositoryError {
   }
 }
 
+/** Suppression refusée : dernier domaine, il contient encore des objectifs. */
+export class LastDomainWithGoalsError extends RepositoryError {
+  readonly domainId: string;
+  constructor(domainId: string) {
+    super('life_domain_last_with_goals', MESSAGES.lastDomainWithGoals);
+    this.domainId = domainId;
+  }
+}
+
+/** Destination de déplacement identique au domaine supprimé. */
+export class InvalidMoveTargetError extends RepositoryError {
+  readonly domainId: string;
+  constructor(domainId: string) {
+    super('invalid_move_target', MESSAGES.invalidMoveTarget);
+    this.domainId = domainId;
+  }
+}
+
 export type InvalidReorderReason = 'duplicate' | 'missing' | 'unknown';
 
 export class InvalidReorderError extends RepositoryError {

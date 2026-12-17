@@ -92,8 +92,7 @@ describe('erreurs typées', () => {
       code: 'life_domain_in_use',
       domainId: d!.id,
       goalCount: 1,
-      message:
-        "Ce domaine contient encore des objectifs (actifs ou archivés) : supprimez-les ou déplacez-les d'abord.",
+      message: 'Ce domaine contient encore des objectifs : choisissez un domaine où les déplacer.',
     });
 
     const reorder = await rejection(domainsOf(alice).reorder([d!.id, d!.id]));

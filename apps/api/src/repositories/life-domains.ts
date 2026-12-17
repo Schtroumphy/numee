@@ -1,5 +1,5 @@
 import { and, asc, count, eq, sql } from 'drizzle-orm';
-import { DEFAULT_LIFE_DOMAINS } from '@numee/domain';
+import { DEFAULT_LIFE_DOMAINS, planDomainDeletion } from '@numee/domain';
 import {
   annualGoals,
   DOMAINS_LOCK_NAMESPACE,
@@ -8,7 +8,14 @@ import {
   type LifeDomain,
 } from '@numee/db';
 import type { CreateLifeDomainInput, UpdateLifeDomainInput } from '@numee/shared';
-import { hasPgCode, InvalidReorderError, LifeDomainInUseError } from './errors.js';
+import {
+  GoalDomainNotFoundError,
+  hasPgCode,
+  InvalidMoveTargetError,
+  InvalidReorderError,
+  LastDomainWithGoalsError,
+  LifeDomainInUseError,
+} from './errors.js';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -123,10 +130,12 @@ export function createLifeDomainsRepository(db: Database, userId: string) {
     },
 
     /**
-     * Supprime le domaine et retasse les positions. Refusé (`LifeDomainInUseError`) tant qu'il
-     * reste des objectifs, actifs ou archivés. `false` si le domaine est introuvable.
+     * Supprime le domaine et retasse les positions. Avec des objectifs (actifs ou archivés), la
+     * suppression exige `moveGoalsTo` : ils sont déplacés dans la même transaction (tout ou rien).
+     * La décision vient de `planDomainDeletion` (domaine). `false` si le domaine est introuvable.
      */
-    async delete(id: string): Promise<boolean> {
+    async delete(id: string, options: { moveGoalsTo?: string | null } = {}): Promise<boolean> {
+      const moveToId = options.moveGoalsTo ?? null;
       try {
         return await db.transaction(async (tx) => {
           await lockDomains(tx);
@@ -136,12 +145,25 @@ export function createLifeDomainsRepository(db: Database, userId: string) {
             .where(and(eq(lifeDomains.id, id), eq(lifeDomains.userId, userId)))
             .for('update');
           if (!target) return false;
+          const domainIds = (await list(tx)).map((domain) => domain.id);
           const [usage] = await tx
             .select({ total: count() })
             .from(annualGoals)
             .where(and(eq(annualGoals.userId, userId), eq(annualGoals.domainId, id)));
           const goalCount = Number(usage?.total ?? 0);
-          if (goalCount > 0) throw new LifeDomainInUseError(id, goalCount);
+          const plan = planDomainDeletion({ domainId: id, domainIds, goalCount, moveToId });
+          if (plan.action === 'refuse') {
+            if (plan.reason === 'last_domain') throw new LastDomainWithGoalsError(id);
+            if (plan.reason === 'needs_target') throw new LifeDomainInUseError(id, goalCount);
+            if (moveToId === id) throw new InvalidMoveTargetError(id);
+            throw new GoalDomainNotFoundError(moveToId ?? id);
+          }
+          if (plan.action === 'move_then_delete') {
+            await tx
+              .update(annualGoals)
+              .set({ domainId: plan.targetId })
+              .where(and(eq(annualGoals.userId, userId), eq(annualGoals.domainId, id)));
+          }
           await tx
             .delete(lifeDomains)
             .where(and(eq(lifeDomains.id, id), eq(lifeDomains.userId, userId)));
