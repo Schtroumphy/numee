@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import { annualGoals } from '@numee/db';
@@ -140,6 +140,10 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await resetData(ctx.pool);
+  // Le disque doit repartir vide comme la base : chaque test compte ses propres fichiers.
+  for (const entry of await readdir(ctx.uploadsDir)) {
+    await rm(path.join(ctx.uploadsDir, entry), { recursive: true, force: true });
+  }
   alice = await seedUser(ctx.db, 'alice@example.test', 'Europe/Paris');
   bob = await seedUser(ctx.db, 'bob@example.test', 'America/Montreal');
   aliceDomain = (await createRepositories(ctx.db, alice.id).lifeDomains.create({ name: 'Santé' }))
