@@ -16,7 +16,8 @@ export function ProgressBar({ value, label, valueText, className = '' }: Progres
       <div
         role="progressbar"
         aria-label={label}
-        aria-valuenow={value}
+        aria-valuenow={width}
+        aria-valuetext={valueText}
         aria-valuemin={0}
         aria-valuemax={100}
         className="h-3 flex-1 overflow-hidden rounded-control border border-border bg-canvas"
