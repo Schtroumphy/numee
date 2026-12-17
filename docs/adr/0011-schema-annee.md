@@ -37,3 +37,9 @@ L'epic Année (xt2.2 à xt2.6) a besoin de deux tables métier, `life_domains` e
 - Le 409 de suppression de domaine est une erreur typée du repository, traduite par les routes.
 - Chaque table porte 4 index, clé primaire comprise : surindexation assumée pour tenir la convention `user_id` et le coût de la FK composite.
 - **Limites** : les fichiers d'un compte supprimé restent sur disque (purge : xt2.3) ; `db:backup` / `db:restore` ne couvrent pas le volume `uploads` (à traiter en numee-c9g.2) ; le plafond nginx de 1 Mo (`client_max_body_size`) devra être levé en xt2.3 ; le verrou consultatif retient une connexion du pool pendant l'attente : acceptable pour une dizaine de domaines par utilisatrice et des mutations rares. Création concurrente d'un objectif et suppression de son domaine : `create`/`update` verrouillent le domaine en `FOR SHARE` (et mappent une violation 23503 résiduelle en `GoalDomainNotFoundError`).
+
+## Suite xt2.2
+
+- Le 409 de suppression est devenu un déplacement : `DELETE /life-domains/:id?moveGoalsTo=<id>` déplace les objectifs (actifs et archivés) vers le domaine cible puis supprime, dans une transaction sous le même verrou consultatif. Sans destination, refus ; seul domaine portant des objectifs, refus.
+- `createDefaults()` est branché sur le hook d'inscription Better Auth (idempotent). Pas de rattrapage des comptes existants (nit connu).
+- Longueur du nom confirmée à 40 caractères par défaut (à confirmer par Prysca). Aucun changement de schéma.
