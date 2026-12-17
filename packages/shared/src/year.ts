@@ -57,7 +57,7 @@ const year = z
   .min(GOAL_YEAR_MIN, yearMessage)
   .max(GOAL_YEAR_MAX, yearMessage);
 
-const domainId = z.uuid({ error: 'Le domaine est obligatoire.' });
+const domainId = z.uuid({ error: 'Choisissez un domaine pour cet objectif.' });
 
 const title = z
   .string({ error: "Le titre de l'objectif est obligatoire." })
@@ -154,7 +154,8 @@ export const annualGoalSchema = z.object({
   title: z.string(),
   description: z.string().nullable(),
   progress: z.number().int(),
-  imagePath: z.string().nullable(),
+  /** URL relative à l'API (`/annual-goals/:id/image?v=…`) ou `null` ; jamais le chemin disque. */
+  imageUrl: z.string().nullable(),
   status: z.enum(GOAL_STATUS_VALUES),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -162,13 +163,18 @@ export const annualGoalSchema = z.object({
 
 export type AnnualGoalOutput = z.infer<typeof annualGoalSchema>;
 
-/** Création : progression 0, statut `active`, sans image ; ces champs sont refusés en entrée. */
+export const annualGoalListSchema = z.array(annualGoalSchema);
+
+export type AnnualGoalListOutput = z.infer<typeof annualGoalListSchema>;
+
+/** Création : statut `active`, sans image (refusés en entrée) ; progression facultative (défaut 0). */
 export const createAnnualGoalSchema = z
   .object({
     year,
     domainId,
     title,
     description: description.optional(),
+    progress: progress.optional(),
   })
   .strict();
 
@@ -186,3 +192,35 @@ export const updateAnnualGoalSchema = z
   .strict();
 
 export type UpdateAnnualGoalInput = z.infer<typeof updateAnnualGoalSchema>;
+
+/** Paramètre `:id` des routes d'objectif : un identifiant mal formé est refusé en 400 (jamais 500). */
+export const goalParamsSchema = z
+  .object({ id: z.uuid({ error: "Identifiant d'objectif invalide." }) })
+  .strict();
+
+export type GoalParams = z.infer<typeof goalParamsSchema>;
+
+/** Liste : `year` obligatoire (pas d'horloge serveur), archivés exclus par défaut. */
+export const listGoalsQuerySchema = z
+  .object({
+    year: z.coerce
+      .number({ error: yearMessage })
+      .int(yearMessage)
+      .min(GOAL_YEAR_MIN, yearMessage)
+      .max(GOAL_YEAR_MAX, yearMessage),
+    includeArchived: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+  })
+  .strict();
+
+export type ListGoalsQuery = z.infer<typeof listGoalsQuerySchema>;
+
+/** Corps de PATCH : `year` n'est pas modifiable ici (xt2.6) ; au moins un champ. */
+export const updateGoalBodySchema = updateAnnualGoalSchema
+  .omit({ year: true })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'Aucune modification fournie.');
+
+export type UpdateGoalBody = z.infer<typeof updateGoalBodySchema>;
