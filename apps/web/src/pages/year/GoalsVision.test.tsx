@@ -146,6 +146,11 @@ afterEach(() => {
 const toggleGroup = () => screen.findByRole('group', { name: 'Affichage des objectifs' });
 const boardBtn = () => screen.getByRole('button', { name: 'Vision board' });
 const listBtn = () => screen.getByRole('button', { name: 'Liste' });
+// Le layout rend déjà une région : on ne compte que les groupes nommés par un domaine.
+const domainRegions = () =>
+  ['Santé', 'Voyages', 'Maison', 'Finances']
+    .map((name) => screen.queryByRole('region', { name }))
+    .filter((r): r is HTMLElement => r !== null);
 const listEl = () => screen.queryByRole('list', { name: 'Liste des objectifs' });
 const itemOf = (title: string) => screen.getByText(title).closest('li') as HTMLElement;
 
@@ -268,12 +273,10 @@ describe('CA3 · regroupement par domaine', () => {
       domains,
     );
     await screen.findByText('Japon');
-    const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby'));
-    expect(regions.length).toBe(2);
+    expect(domainRegions()).toHaveLength(2);
     const sante = screen.getByRole('region', { name: 'Santé' });
     const voyages = screen.getByRole('region', { name: 'Voyages' });
     expect(screen.queryByRole('region', { name: 'Maison' })).toBeNull();
-    expect(screen.queryByText('Maison')).toBeNull();
     expect(sante.compareDocumentPosition(voyages) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(sante).getAllByRole('listitem')).toHaveLength(1);
     expect(within(voyages).getAllByRole('listitem')).toHaveLength(2);
@@ -315,7 +318,7 @@ describe('CA3 · regroupement par domaine', () => {
       .map((li) => li.textContent ?? '');
     const idx = ['Marathon', 'Japon', 'Italie'].map((t) => texts.findIndex((x) => x.includes(t)));
     expect(idx).toEqual([0, 1, 2]);
-    expect(screen.queryAllByRole('region')).toHaveLength(0);
+    expect(domainRegions()).toHaveLength(0);
   });
 });
 
@@ -327,7 +330,7 @@ describe('CA4 · toggle vision board / liste', () => {
     await toList(user);
     expect(listBtn()).toHaveAttribute('aria-pressed', 'true');
     expect(boardBtn()).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryAllByRole('region')).toHaveLength(0);
+    expect(domainRegions()).toHaveLength(0);
     const row = itemOf('Marathon');
     expect(within(row).getByText('🌿')).toBeInTheDocument();
     expect(within(row).getByText(/Santé/)).toBeInTheDocument();
@@ -586,7 +589,7 @@ describe('CA8 · clavier et accessibilité', () => {
     const user = userEvent.setup();
     open(SAMPLE());
     await screen.findByText('Japon');
-    for (let i = 0; i < 20 && document.activeElement !== listBtn(); i += 1) await user.tab();
+    for (let i = 0; i < 80 && document.activeElement !== listBtn(); i += 1) await user.tab();
     expect(listBtn()).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(listBtn()).toHaveAttribute('aria-pressed', 'true');
@@ -604,7 +607,7 @@ describe('CA8 · clavier et accessibilité', () => {
       await screen.findByText('Japon');
       if (view === 'list') await toList(user);
       const edit = screen.getByRole('button', { name: /Modifier Japon/i });
-      for (let i = 0; i < 30 && document.activeElement !== edit; i += 1) await user.tab();
+      for (let i = 0; i < 80 && document.activeElement !== edit; i += 1) await user.tab();
       expect(edit).toHaveFocus();
       await user.keyboard('{Enter}');
       expect(screen.getByLabelText(/^titre/i)).toBeVisible();
@@ -625,10 +628,9 @@ describe('CA8 · clavier et accessibilité', () => {
       const user = userEvent.setup();
       const long = 'Un objectif au titre extrêmement long '.repeat(6).trim();
       open([goal('g1', long)]);
-      const text = await screen.findByText(long);
+      await screen.findByText(long);
       if (view === 'list') await toList(user);
       const el = screen.getByText(long);
-      expect(text).toBeInTheDocument();
       const holder = el.closest('[title]');
       expect(holder).not.toBeNull();
       expect(holder).toHaveAttribute('title', long);

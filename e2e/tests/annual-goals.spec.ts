@@ -155,9 +155,9 @@ test.describe('Vision board et liste (xt2.4)', () => {
     );
     const sante = page.getByRole('region', { name: 'Santé' });
     const voyages = page.getByRole('region', { name: 'Voyages' });
-    await expect(sante.getByText('Courir un semi')).toBeVisible();
-    await expect(sante.getByText('🌿')).toBeVisible();
-    await expect(voyages.getByText('Voyage au Japon')).toBeVisible();
+    await expect(sante.getByText('Courir un semi', { exact: true })).toBeVisible();
+    await expect(sante.getByRole('listitem').getByText('🌿')).toBeVisible();
+    await expect(voyages.getByText('Voyage au Japon', { exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Finances' })).toHaveCount(0);
     const santeBox = await sante.boundingBox();
     const voyagesBox = await voyages.boundingBox();
@@ -233,7 +233,9 @@ test.describe('Vision board et liste (xt2.4)', () => {
       'true',
     );
 
-    await page.getByText('Épargne', { exact: true }).click();
+    // Clic réel (souris) sur le titre : le bouton « Modifier » étire sa zone cliquable sur la tuile.
+    const box = await page.getByText('Épargne', { exact: true }).boundingBox();
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await expect(page.getByLabel(/^titre/i)).toHaveValue('Épargne');
   });
 
