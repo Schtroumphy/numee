@@ -21,9 +21,9 @@ export function GoalRow({ goal, domain, onEdit, onArchive }: GoalRowProps) {
         goal={goal}
         emoji={emoji}
         visual={
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <GoalVisual title={goal.title} imageUrl={goal.imageUrl} emoji={emoji} size="small" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-48">
               <h3 title={goal.title} className="truncate font-semibold text-ink">
                 {goal.title}
               </h3>
