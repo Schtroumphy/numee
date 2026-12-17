@@ -1,7 +1,7 @@
 import type { DragEvent } from 'react';
 import type { LifeDomainOutput } from '@numee/shared';
 import { Button } from '../../components/ui/Button';
-import { t } from '../../i18n';
+import { format, t } from '../../i18n';
 
 interface LifeDomainRowProps {
   readonly domain: LifeDomainOutput;
@@ -13,10 +13,11 @@ interface LifeDomainRowProps {
   readonly onEdit: () => void;
   readonly onDelete: () => void;
   readonly onDragStart: (index: number) => void;
+  readonly onDragEnd: () => void;
   readonly onDrop: (index: number) => void;
 }
 
-const label = (key: Parameters<typeof t>[0], name: string) => t(key).replace('{name}', name);
+const label = (key: Parameters<typeof t>[0], name: string) => format(key, { name });
 
 /** Ligne d'un domaine : pastille, nom et actions. Les boutons clavier sont la référence du réordonnancement. */
 export function LifeDomainRow({
@@ -28,6 +29,7 @@ export function LifeDomainRow({
   onEdit,
   onDelete,
   onDragStart,
+  onDragEnd,
   onDrop,
 }: LifeDomainRowProps) {
   const handleDragStart = (event: DragEvent<HTMLLIElement>) => {
@@ -39,10 +41,12 @@ export function LifeDomainRow({
     <li
       draggable={!locked}
       onDragStart={handleDragStart}
+      onDragEnd={onDragEnd}
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => {
         event.preventDefault();
-        onDrop(index);
+        // Ignore les dépôts qui ne viennent pas d'une ligne (fichier, texte externe).
+        if (event.dataTransfer.types.includes('text/plain')) onDrop(index);
       }}
       title={t('lifeDomains.row.drag')}
       className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-surface p-3"
