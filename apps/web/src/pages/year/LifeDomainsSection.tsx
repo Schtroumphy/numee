@@ -10,7 +10,7 @@ import {
 } from '../../api/life-domains';
 import { Button } from '../../components/ui/Button';
 import { FormError } from '../../components/ui/FormError';
-import { t } from '../../i18n';
+import { format, t } from '../../i18n';
 import { DeleteDomainDialog } from './DeleteDomainDialog';
 import { LifeDomainForm, type LifeDomainFormValues } from './LifeDomainForm';
 import { LifeDomainRow } from './LifeDomainRow';
@@ -23,8 +23,8 @@ export function LifeDomainsSection() {
   const create = useCreateLifeDomain();
   const update = useUpdateLifeDomain();
   const reorder = useReorderLifeDomains();
-  const [editing, setEditing] = useState<Editing>(null);
-  const [deleting, setDeleting] = useState<LifeDomainOutput | null>(null);
+  const [editingState, setEditing] = useState<Editing>(null);
+  const [deletingId, setDeleting] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [reorderError, setReorderError] = useState<string | null>(null);
   const [deletedCount, setDeletedCount] = useState(0);
@@ -35,6 +35,11 @@ export function LifeDomainsSection() {
   const listRef = useRef<HTMLUListElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const domains = query.data;
+  // Un domaine supprimé ailleurs (autre onglet, 404) ne doit pas laisser l'écran verrouillé.
+  const exists = (id: string) => domains?.some((domain) => domain.id === id) ?? false;
+  const editing: Editing =
+    editingState?.kind === 'edit' && !exists(editingState.id) ? null : editingState;
+  const deleting = deletingId !== null && exists(deletingId) ? deletingId : null;
 
   // Après un déplacement, le focus reste sur le bouton utilisé (ou son opposé s'il vient d'être désactivé).
   useEffect(() => {
@@ -65,10 +70,11 @@ export function LifeDomainsSection() {
     if (focus) pendingFocus.current = { id: moved.id, direction: focus };
     const position = ids.indexOf(moved.id) + 1;
     setAnnouncement(
-      t('lifeDomains.row.moved')
-        .replace('{name}', moved.name)
-        .replace('{position}', String(position))
-        .replace('{total}', String(ids.length)),
+      format('lifeDomains.row.moved', {
+        name: moved.name,
+        position: String(position),
+        total: String(ids.length),
+      }),
     );
     reorder.mutate(ids, {
       onError: (error) => {
@@ -159,7 +165,7 @@ export function LifeDomainsSection() {
                 </li>
               );
             }
-            if (deleting?.id === domain.id) {
+            if (deleting === domain.id) {
               return (
                 <li key={domain.id}>
                   <DeleteDomainDialog
@@ -183,9 +189,12 @@ export function LifeDomainsSection() {
                 locked={editing?.kind === 'edit' || deleting !== null}
                 onMove={(direction) => move(domain, direction)}
                 onEdit={() => setEditing({ kind: 'edit', id: domain.id })}
-                onDelete={() => setDeleting(domain)}
+                onDelete={() => setDeleting(domain.id)}
                 onDragStart={(from) => {
                   dragFrom.current = from;
+                }}
+                onDragEnd={() => {
+                  dragFrom.current = null;
                 }}
                 onDrop={drop}
               />

@@ -36,7 +36,10 @@ interface Call {
 }
 
 /** API simulée, avec état : /api/life-domains (liste, création, modification, ordre, suppression). */
-function fakeServer(initial: Domain[], opts: { goalsIn?: string[]; orderStatus?: number } = {}) {
+function fakeServer(
+  initial: Domain[],
+  opts: { goalsIn?: string[]; orderStatus?: number; goneOnDelete?: boolean } = {},
+) {
   let domains = [...initial];
   const calls: Call[] = [];
   let seq = 100;
@@ -87,6 +90,10 @@ function fakeServer(initial: Domain[], opts: { goalsIn?: string[]; orderStatus?:
     }
     if (method === 'DELETE') {
       const target = new URL(url, 'http://x').searchParams.get('moveGoalsTo');
+      if (opts.goneOnDelete) {
+        domains = domains.filter((d) => d.id !== id);
+        return json(404, { error: 'not_found', message: 'Domaine introuvable.' });
+      }
       if ((opts.goalsIn ?? []).includes(id)) {
         if (domains.length === 1) {
           return json(409, {
@@ -280,6 +287,28 @@ describe('CA6 · suppression sans objectif', () => {
     await user.click(within(dialog).getByRole('button', { name: /^supprimer/i }));
     await waitFor(() => expect(server.mutations()[0]).toMatchObject({ method: 'DELETE' }));
     await waitFor(() => expect(screen.queryByText('Santé')).toBeNull());
+  });
+});
+
+describe('régressions de revue', () => {
+  it('domaine déjà supprimé ailleurs (404) : dialogue refermé, actions de nouveau disponibles', async () => {
+    const user = userEvent.setup();
+    open(SIX(), { goneOnDelete: true });
+    await screen.findByText('Santé');
+    await user.click(screen.getByRole('button', { name: /Supprimer Santé/i }));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: /^supprimer/i }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(await screen.findByRole('button', { name: /Modifier Voyages/i })).toBeVisible();
+  });
+
+  it('nom contenant « $& » : affiché tel quel dans la confirmation', async () => {
+    const user = userEvent.setup();
+    open([mk('d1', 'A$&B', null, 0), mk('d2', 'Voyages', null, 1)]);
+    await screen.findByText('A$&B');
+    await user.click(screen.getByRole('button', { name: /Supprimer A\$&B/i }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText(/Supprimer le domaine « A\$&B » \?/)).toBeVisible();
   });
 });
 
