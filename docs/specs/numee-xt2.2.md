@@ -44,7 +44,7 @@ Les domaines par défaut (Santé 🌿, Voyages ✈️, Carrière 🚀, Finances 
 
 - [VISIBLE] Suppression avec objectifs : on propose de les déplacer vers un autre domaine plutôt que de refuser sèchement (suite de la décision xt2.1) ; jamais de suppression en cascade.
 - [VISIBLE] Les domaines par défaut ne sont pas protégés : le PRD dit « personnalisable » sans exception.
-- [VISIBLE] Pas de limite du nombre de domaines ; nom limité à une longueur raisonnable (80 caractères), emoji unique facultatif.
+- [VISIBLE] Pas de limite du nombre de domaines ; nom limité à une longueur raisonnable (40 caractères, limite déjà fixée par le schéma de xt2.1), emoji unique facultatif.
 - [VISIBLE] Nouveau domaine ajouté en dernière position.
 - [VISIBLE] Pas de recréation automatique des domaines par défaut après suppression : ils ne sont créés qu'à l'inscription.
 - Réordonnancement : glisser-déposer avec alternative clavier obligatoire (accessibilité, CLAUDE.md).
