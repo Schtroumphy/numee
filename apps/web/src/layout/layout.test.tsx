@@ -140,6 +140,8 @@ describe('CA6 · tous les textes visibles et libellés viennent de fr.ts', () =>
   collect(fr);
   // Identité de la personne connectée (donnée de session, pas un texte de l'interface).
   allowed.add(TEST_USER.name ?? TEST_USER.email);
+  // Année affichée par la section Objectifs (donnée de calendrier, pas un texte d'interface).
+  allowed.add(String(new Date().getFullYear()));
 
   function visibleTexts(root: Element): string[] {
     const out: string[] = [];

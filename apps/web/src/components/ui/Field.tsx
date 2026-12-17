@@ -10,11 +10,21 @@ export interface FieldProps extends Omit<
   /** Message d'erreur du champ (texte déjà en français) ; absent = champ valide. */
   readonly error?: string | undefined;
   readonly hint?: string;
+  /** Annonce l'erreur aux lecteurs d'écran (`role="alert"`) ; à réserver à un seul champ par formulaire. */
+  readonly announce?: boolean;
   readonly inputRef?: Ref<HTMLInputElement>;
 }
 
 /** Champ de formulaire : label visible lié, aide, erreur reliée (`aria-describedby`), bascule du mot de passe. */
-export function Field({ label, error, hint, inputRef, type = 'text', ...rest }: FieldProps) {
+export function Field({
+  label,
+  error,
+  hint,
+  announce,
+  inputRef,
+  type = 'text',
+  ...rest
+}: FieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -56,7 +66,11 @@ export function Field({ label, error, hint, inputRef, type = 'text', ...rest }: 
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="flex items-start gap-2 text-sm font-medium text-error">
+        <p
+          id={errorId}
+          role={announce ? 'alert' : undefined}
+          className="flex items-start gap-2 text-sm font-medium text-error"
+        >
           <ErrorIcon />
           <span>{error}</span>
         </p>
