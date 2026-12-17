@@ -47,6 +47,7 @@ export const fr = {
     nextYear: 'Année suivante',
     loading: 'Chargement des objectifs…',
     loadError: 'Impossible de charger les objectifs.',
+    domainsLoadError: 'Impossible de charger les domaines pour regrouper les objectifs.',
     retry: 'Réessayer',
     empty: 'Aucun objectif pour cette année',
     needDomain: "Créez d'abord un domaine de vie.",

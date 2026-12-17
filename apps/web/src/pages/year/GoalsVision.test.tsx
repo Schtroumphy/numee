@@ -668,3 +668,64 @@ describe('CA8 · clavier et accessibilité', () => {
     });
   }
 });
+
+describe('Chargement des domaines', () => {
+  function stubDomains(domainsResponse: () => Promise<Response>) {
+    const json = (body: unknown) =>
+      Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>((input) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        const path = url.split('?')[0] ?? url;
+        if (path === '/api/auth/get-session') return json({ user: TEST_USER });
+        if (path === '/api/life-domains') return domainsResponse();
+        if (path.startsWith('/api/annual-goals')) return json([goal('g1', 'Japon')]);
+        return Promise.resolve(new Response('{}', { status: 404 }));
+      }),
+    );
+    renderApp('/annee', { installFetch: false, session: TEST_USER });
+  }
+
+  it('retient le board tant que les domaines sont en attente (pas de « Autres objectifs »)', async () => {
+    stubDomains(() => new Promise<Response>(() => {}));
+    await screen.findByText('Chargement des domaines…');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText('Japon')).toBeNull();
+    expect(screen.queryByText('Autres objectifs')).toBeNull();
+  });
+
+  it('affiche une erreur avec Réessayer si les domaines échouent, puis le board au succès', async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    stubDomains(() => {
+      return failing
+        ? Promise.resolve(new Response(JSON.stringify({ error: 'boom' }), { status: 500 }))
+        : Promise.resolve(
+            new Response(JSON.stringify(DOMAINS()), {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            }),
+          );
+    });
+    await screen.findByText(
+      'Impossible de charger les domaines pour regrouper les objectifs.',
+      {},
+      { timeout: 5000 },
+    );
+    expect(screen.queryByText('Japon')).toBeNull();
+    failing = false;
+    const retry = screen.getAllByRole('button', { name: 'Réessayer' })[0] as HTMLElement;
+    await user.click(retry);
+    await screen.findByText('Japon', {}, { timeout: 5000 });
+    expect(
+      screen.queryByText('Impossible de charger les domaines pour regrouper les objectifs.'),
+    ).toBeNull();
+  });
+});

@@ -221,11 +221,19 @@ export function GoalsSection() {
       {goals && active.length === 0 && editing?.kind !== 'new' ? (
         <p className="text-ink-muted">{t('goals.empty')}</p>
       ) : null}
-      {active.length > 0 && view === 'board' ? (
-        <GoalBoard goals={active} domains={domains ?? []} renderItem={renderGoal} />
+      {active.length > 0 && domainsQuery.isError ? (
+        <div className="flex flex-col items-start gap-2">
+          <FormError message={t('goals.domainsLoadError')} />
+          <Button variant="secondary" onClick={() => void domainsQuery.refetch()}>
+            {t('goals.retry')}
+          </Button>
+        </div>
       ) : null}
-      {active.length > 0 && view === 'list' ? (
-        <GoalList goals={active} domains={domains ?? []} renderItem={renderGoal} />
+      {active.length > 0 && domains && view === 'board' ? (
+        <GoalBoard goals={active} domains={domains} renderItem={renderGoal} />
+      ) : null}
+      {active.length > 0 && domains && view === 'list' ? (
+        <GoalList goals={active} domains={domains} renderItem={renderGoal} />
       ) : null}
 
       {editing?.kind === 'new' ? (
